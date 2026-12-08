@@ -116,3 +116,9 @@
   /* Step 4: no regularity picker was showing at all before — now it's back,
      right after add-ons, discount shown inside each frequency tab already. */
 }
+
+/* Narrow screens: comparison tabs share the width instead of running past it. */
+@media(max-width:360px){.cmp-tab{min-width:0;overflow-wrap:anywhere}}
+
+/* Quick add-ons card spans the screen: its text keeps the 20px gutter (1.5px border included). */
+@media(min-width:361px) and (max-width:600px){.quick-addons-mobile{padding-left:18.5px;padding-right:18.5px}}

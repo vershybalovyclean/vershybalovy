@@ -92,3 +92,16 @@
 
 .pn-work-label{position:absolute;bottom:0;left:0;right:0;padding:10px 12px;background:linear-gradient(0deg,rgba(0,0,0,.75),transparent);color:#fff;font-size:12px;font-weight:700}
 
+
+/* Side gutter of the text blocks (.pn-section has no side padding of its own). Photos and videos keep their width. */
+@media(max-width:900px){
+  .pn-section>.wrap>.pn-eyebrow,.pn-section>.wrap>.pn-h2,.pn-section>.wrap>p,.pn-section>.wrap>.pn-why-grid,.pn-story-text{padding-left:28px;padding-right:28px}
+}
+@media(max-width:600px){
+  .pn-section>.wrap>.pn-eyebrow,.pn-section>.wrap>.pn-h2,.pn-section>.wrap>p,.pn-section>.wrap>.pn-why-grid,.pn-story-text{padding-left:20px;padding-right:20px}
+}
+@media(max-width:360px){
+  .pn-section>.wrap>.pn-eyebrow,.pn-section>.wrap>.pn-h2,.pn-section>.wrap>p,.pn-section>.wrap>.pn-why-grid,.pn-story-text{padding-left:16px;padding-right:16px}
+}
+/* Narrow computer windows: the 1100px column no longer has room around it — inset the whole block (text and photos together). */
+@media(min-width:901px) and (max-width:1155px){.pn-section>.wrap{padding-left:28px;padding-right:28px}}

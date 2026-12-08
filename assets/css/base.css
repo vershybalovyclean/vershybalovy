@@ -1554,3 +1554,15 @@ footer.ft2{background:#0d1526;color:#94a3b8;padding:56px 24px 24px}
 .ba-cta-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;line-height:1.2;text-decoration:none;max-width:100%}
 .ba-cta-ico{width:19px;height:19px;flex:0 0 19px;margin:-3px 0;color:#86efac}
 @media(max-width:600px){.ba-cta{margin-top:32px}.ba-cta-title{font-size:18px}}
+
+/* ─── MOBILE SIDE GUTTER: 20px, 16px on very narrow screens ───
+   Sections that rely on the default padding. Page files fix the layouts that zero it (poznaj-nas.css, remont.css, wyprowadzce.css). */
+@media(max-width:600px){
+  section{padding-left:20px;padding-right:20px}
+  .eco-section{padding-left:20px!important;padding-right:20px!important}
+  .wp-list{grid-template-columns:minmax(0,1fr)}   /* was min 260px: ran past the card on narrow screens */
+}
+@media(max-width:360px){
+  section{padding-left:16px;padding-right:16px}
+  .eco-section{padding-left:16px!important;padding-right:16px!important}
+}

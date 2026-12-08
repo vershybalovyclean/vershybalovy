@@ -420,3 +420,7 @@ body.has-mobile-tabbar .mobile-order-bar{bottom:64px}
 }
 .sb-form input,.sb-form textarea{width:100%;border:1.5px solid var(--brd);border-radius:10px;padding:10px 12px;font-size:13px;font-family:'Inter',sans-serif;margin-bottom:8px;outline:none;transition:.2s}
 .sb-form textarea{resize:vertical;min-height:60px}
+
+/* Side gutter 20px on phones (the layout used 16px). */
+@media(max-width:600px){.order-layout{padding-left:20px;padding-right:20px}}
+@media(max-width:360px){.order-layout{padding-left:16px;padding-right:16px}}

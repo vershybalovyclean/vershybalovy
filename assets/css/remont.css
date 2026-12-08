@@ -503,3 +503,8 @@
 .pk-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:8px 24px;max-width:1100px;margin-bottom:0}
 .pk-excl li::before{content:'!';color:#b45309}
 @media(max-width:480px){.pk-list{grid-template-columns:1fr}.pk-points{grid-template-columns:1fr}}
+
+/* Side gutter: below 900px .order-layout drops its padding while .order-main section has none — the text touched the screen edges. */
+@media(max-width:900px){.order-main section{padding-left:28px;padding-right:28px}}
+@media(max-width:600px){.order-main section{padding-left:20px;padding-right:20px}}
+@media(max-width:360px){.order-main section{padding-left:16px;padding-right:16px}}

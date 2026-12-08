@@ -24,3 +24,6 @@
 @media(max-width:600px){
   .legal-wrap{padding:32px 20px 60px}
 }
+
+@media(max-width:600px){.legal-hero{padding-left:20px;padding-right:20px}}
+@media(max-width:360px){.legal-hero,.legal-wrap{padding-left:16px;padding-right:16px}}

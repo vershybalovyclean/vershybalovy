@@ -169,3 +169,6 @@ body.scenario-zb .zb-only-zd{display:none}
 
 .svc-note{font-size:13px;color:var(--text3);background:var(--blue-pale);
   border-left:3px solid var(--blue2);padding:10px 14px;border-radius:4px;margin-bottom:20px}
+
+/* Narrow screens: the two type buttons may not grow past their column. */
+@media(max-width:360px){.zb-type-row{grid-template-columns:repeat(2,minmax(0,1fr))}.zb-type-btn{padding-left:6px;padding-right:6px;overflow-wrap:anywhere}}
