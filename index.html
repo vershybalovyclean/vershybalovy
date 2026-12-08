@@ -87,7 +87,7 @@ window.addEventListener('load',function(){ if(!location.hash){ window.scrollTo(0
   <link rel="stylesheet" href="assets/css/hero-home.css?v=6">
   <link rel="stylesheet" href="assets/css/mobile-tabbar.css?v=20261008a">
   <link rel="stylesheet" href="assets/css/index-mobile.css?v=5">
-<link rel="stylesheet" href="assets/css/xmas-banner.css?v=2">
+<link rel="stylesheet" href="assets/css/xmas-banner.css?v=3">
 <link rel="stylesheet" href="assets/css/banner-frame.css?v=1">
 </head>
 <body class="has-mobile-tabbar">
@@ -171,7 +171,7 @@ window.addEventListener('load',function(){ if(!location.hash){ window.scrollTo(0
   </nav>
 </header>
 
-<!-- XMAS BANNER (pre-Christmas offer; hides itself after 24.12.2026) -->
+<!-- XMAS BANNER (pre-Christmas offer; offer valid to 07.01.2027 inclusive; hides itself on 08.01.2027 00:00 Europe/Warsaw) -->
 <aside class="xmas-banner" id="xmas-banner" aria-labelledby="xmas-title">
   <div class="xmas-card">
     <div class="xmas-text">
@@ -179,13 +179,14 @@ window.addEventListener('load',function(){ if(!location.hash){ window.scrollTo(0
       <p class="xmas-deals"><span>Mieszkania <strong>−15%</strong></span><span>Domy <strong>−20%</strong></span></p>
       <p class="xmas-note">Rabat na całe zamówienie, również na wybrane usługi dodatkowe. Kraków i okolice.</p>
       <a class="xmas-btn" href="https://wa.me/48514363538?text=Dzie%C5%84%20dobry!%20Czy%20maj%C4%85%20Pa%C5%84stwo%20wolny%20termin%20na%20sprz%C4%85tanie%20przed%20%C5%9Bwi%C4%99tami%3F" target="_blank" rel="noopener">Sprawdź wolny termin na WhatsApp</a>
+      <p class="xmas-terms">Rabat naliczany jest po kontakcie z naszym konsultantem i potwierdzeniu rodzaju nieruchomości (mieszkanie lub dom).</p>
     </div>
     <div class="xmas-photo">
       <img src="assets/img/xmas-desktop.webp" alt="Świąteczny salon" width="1920" height="720" decoding="async">
     </div>
   </div>
 </aside>
-<script>if(new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Warsaw'})>'2026-12-24'){var xb=document.getElementById('xmas-banner');if(xb)xb.remove();}</script>
+<script>if(new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Warsaw'})>'2027-01-07'){var xb=document.getElementById('xmas-banner');if(xb)xb.remove();}</script>
 
 <!-- HERO -->
 <section class="hero hero-home banner-frame" id="home">
