@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head>
 <script src="/assets/js/cookie-consent.js?v=20261110a"></script>
-<script src="/assets/js/window-tariffs.js?v=1"></script>
+<script src="/assets/js/window-tariffs.js?v=2"></script>
 <script>window.VC_HAS_PIXEL = true;</script>
 <meta charset="UTF-8"><script>try{localStorage.setItem('vc_lang','en')}catch(e){}</script>
 <script>try{localStorage.setItem('vc_lang','pl')}catch(e){}</script>
@@ -300,7 +300,7 @@ window.addEventListener('load',function(){ if(!location.hash){ window.scrollTo(0
             <span id="qsv-select-current">Choose a service</span>
             <span class="hero-calc-burger"><span></span><span></span><span></span></span>
           </button>
-          <div class="hero-calc-menu" id="qsv-grid"><a href="/en/sprzatanie-mieszkan-i-domow-krakow#wspomagajace" class="hero-calc-menu-item"><span class="hero-calc-menu-icon">🪣</span><span class="hero-calc-menu-text">Maintenance cleaning</span><span class="hero-calc-menu-price">from 150 zł</span></a><a href="/en/sprzatanie-mieszkan-i-domow-krakow#generalne" class="hero-calc-menu-item"><span class="hero-calc-menu-icon">✨</span><span class="hero-calc-menu-text">General cleaning</span><span class="hero-calc-menu-price">from 225 zł</span></a><a href="/en/sprzatanie-mieszkan-i-domow-krakow#szczegolowe" class="hero-calc-menu-item"><span class="hero-calc-menu-icon">🔬</span><span class="hero-calc-menu-text">Detailed cleaning</span><span class="hero-calc-menu-price">from 350 zł</span></a><a href="/en/sprzatanie-po-remoncie-krakow#z" class="hero-calc-menu-item"><span class="hero-calc-menu-icon">🏗️</span><span class="hero-calc-menu-text">Post-renovation — furnished</span><span class="hero-calc-menu-price">from 1050 zł</span></a><a href="/en/sprzatanie-po-remoncie-krakow#bez" class="hero-calc-menu-item"><span class="hero-calc-menu-icon">🏗️</span><span class="hero-calc-menu-text">Post-renovation — empty</span><span class="hero-calc-menu-price">from 690 zł</span></a><a href="/en/sprzatanie-po-wyprowadzce-krakow#zmeb" class="hero-calc-menu-item"><span class="hero-calc-menu-icon">🏠</span><span class="hero-calc-menu-text">Move-out — furnished</span><span class="hero-calc-menu-price">from 950 zł</span></a><a href="/en/sprzatanie-po-wyprowadzce-krakow#bezmeb" class="hero-calc-menu-item"><span class="hero-calc-menu-icon">🏠</span><span class="hero-calc-menu-text">Move-out — empty</span><span class="hero-calc-menu-price">from 750 zł</span></a><a href="/en/mycie-okien" class="hero-calc-menu-item"><span class="hero-calc-menu-icon">🪟</span><span class="hero-calc-menu-text">Window cleaning</span><span class="hero-calc-menu-price">from 25 zł/m²</span></a><a href="/en/trudne-przypadki-sprzatanie-krakow" class="hero-calc-menu-item"><span class="hero-calc-menu-icon">🏚️</span><span class="hero-calc-menu-text">Difficult cases</span><span class="hero-calc-menu-price">from 300 zł</span></a></div>
+          <div class="hero-calc-menu" id="qsv-grid"><a href="/en/sprzatanie-mieszkan-i-domow-krakow#wspomagajace" class="hero-calc-menu-item"><span class="hero-calc-menu-icon">🪣</span><span class="hero-calc-menu-text">Maintenance cleaning</span><span class="hero-calc-menu-price">from 150 zł</span></a><a href="/en/sprzatanie-mieszkan-i-domow-krakow#generalne" class="hero-calc-menu-item"><span class="hero-calc-menu-icon">✨</span><span class="hero-calc-menu-text">General cleaning</span><span class="hero-calc-menu-price">from 225 zł</span></a><a href="/en/sprzatanie-mieszkan-i-domow-krakow#szczegolowe" class="hero-calc-menu-item"><span class="hero-calc-menu-icon">🔬</span><span class="hero-calc-menu-text">Detailed cleaning</span><span class="hero-calc-menu-price">from 350 zł</span></a><a href="/en/sprzatanie-po-remoncie-krakow" class="hero-calc-menu-item"><span class="hero-calc-menu-icon">🏗️</span><span class="hero-calc-menu-text">Post-renovation — turnkey</span><span class="hero-calc-menu-price">from 55 zł/m²</span></a><a href="/en/sprzatanie-po-wyprowadzce-krakow#zmeb" class="hero-calc-menu-item"><span class="hero-calc-menu-icon">🏠</span><span class="hero-calc-menu-text">Move-out — furnished</span><span class="hero-calc-menu-price">from 950 zł</span></a><a href="/en/sprzatanie-po-wyprowadzce-krakow#bezmeb" class="hero-calc-menu-item"><span class="hero-calc-menu-icon">🏠</span><span class="hero-calc-menu-text">Move-out — empty</span><span class="hero-calc-menu-price">from 750 zł</span></a><a href="/en/mycie-okien" class="hero-calc-menu-item"><span class="hero-calc-menu-icon">🪟</span><span class="hero-calc-menu-text">Window cleaning</span><span class="hero-calc-menu-price">from 25 zł/m²</span></a><a href="/en/trudne-przypadki-sprzatanie-krakow" class="hero-calc-menu-item"><span class="hero-calc-menu-icon">🏚️</span><span class="hero-calc-menu-text">Difficult cases</span><span class="hero-calc-menu-price">from 300 zł</span></a></div>
         </div>
       </div>
 
@@ -2040,6 +2040,14 @@ var SRV_SHORT = [
    ru:{name:'Сложные случаи',desc:'Технический аудит, дезинфекция, озонирование и возвращение квартиры к жизни — с полной конфиденциальностью.',price:'от 300 zł',link:'/trudne-przypadki-sprzatanie-krakow'},
    en:{name:'Difficult cases',desc:'Technical audit, disinfection, ozone treatment and bringing the apartment back to life — with full discretion.',price:'from 300 zł',link:'/trudne-przypadki-sprzatanie-krakow'}}
 ];
+
+// Window cleaning is seasonal (assets/js/window-tariffs.js): show the rate of the current season.
+if(window.VCWindowTariffs) SRV_SHORT.forEach(function(s){
+  ['pl','uk','ru','en'].forEach(function(l){
+    var o = s[l];
+    if(o && o.link.indexOf('mycie-okien') !== -1) o.price = o.price.replace(/\d+(?= zł\/m²)/, VCWindowTariffs.rate('plain'));
+  });
+});
 
 function renderSrvShort() {
   var g = document.getElementById('srv-short-grid');

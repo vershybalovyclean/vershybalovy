@@ -1,0 +1,116 @@
+<!doctype html><meta charset="utf-8"><title>calculators vs server check</title><pre id="out">running…</pre><div id="box"></div>
+<script>window.addEventListener("error",function(e){document.getElementById("out").textContent="ERR "+e.message});</script>
+<script type="module">
+// Drives the REAL calculators (4 languages) and gives every order they build to the server checks.
+// An honest order must never be refused. Reads the public catalogue; sends no order.
+const text = async (u) => (await (await fetch(u, { cache: 'no-store' })).text());
+const url = (src) => URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+const twUrl = url(await text('/api/_window_tariffs.js'));
+const TW = await import(twUrl);
+const PR = await import(url((await text('/api/_pricing.js')).replace('from "./_window_tariffs.js"', 'from "' + twUrl + '"')));
+const SB = 'https://qwwerfvyscrzwvadgudn.supabase.co/rest/v1/';
+const K = 'sb_publishable_DoLfCe_aAMX1mqG1eE7w9A_R06qfDXp';
+const H = { apikey: K, Authorization: 'Bearer ' + K, 'Content-Type': 'application/json' };
+const rows = await (await fetch(SB + 'services?slug=in.(' + PR.CATALOG_SLUGS.join(',') + ')&is_active=eq.true&select=slug,base_price,price_per_m2,area_tiers', { headers: H })).json();
+const oz = await (await fetch(SB + 'rpc/get_public_addon_prices', { method: 'POST', headers: H, body: '{}' })).json();
+const CAT = { services: Object.fromEntries(rows.map(r => [r.slug, r])), ozon: Object.fromEntries(oz.map(r => [r.name, Number(r.price)])) };
+
+let fails = 0, count = 0; const bad = [], errors = [];
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+async function open(path) {
+  const f = document.createElement('iframe'); f.style.cssText = 'width:1200px;height:600px';
+  document.getElementById('box').appendChild(f);
+  await new Promise(r => { f.onload = r; f.src = path; });
+  const w = f.contentWindow;
+  w.addEventListener('error', e => errors.push(path + ': ' + e.message));
+  w.alert = (m) => errors.push(path + ' alert: ' + m);
+  await sleep(1200); // catalogue sync of the page
+  return { f, w, d: w.document };
+}
+const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
+function pickRow(p, id, m2) {
+  const row = p.d.getElementById(id); row.querySelector('.ac-row-hdr').click();
+  const inp = row.querySelector('input.ac-inp, input[type=number]');
+  if (m2 && inp) type(p.w, inp, m2);
+}
+function judge(label, p) {
+  const o = p.w.bk_orderData; count++;
+  if (!o) { fails++; bad.push(label + ': no order built'); return; }
+  for (const [date, time] of [['2027-01-12', '10:00'], ['2027-07-07', '21:00']]) {
+    const d = JSON.parse(JSON.stringify(o));
+    p.w.VCWindowTariffs.repriceOrder(d, date);
+    const body = { service: d.service, serviceSlug: d.serviceSlug, serviceLines: d.serviceLines || null, addons: d.addons || [], regularPlan: d.regularPlan || null, areaM2: d.areaM2 || null, windows: d.windows || null, scheduledDate: date, scheduledTime: time, price: time === '21:00' ? d.price * 2 : d.price };
+    const win = TW.checkWindowPricing(body);
+    const res = win && !win.ok ? { status: 'window mismatch', win } : PR.checkPricing(body, CAT, null, win);
+    if (res.status !== 'ok') { fails++; bad.push(label + ' [' + date + ']: ' + res.status + ' ' + JSON.stringify(res.recalculated || res.reasons || res.win) + ' sent=' + JSON.stringify({ price: body.price, l: body.serviceLines, a: body.addons }).slice(0, 300)); }
+  }
+}
+['mieszkan', 'wyprowadzce', 'remont'].forEach(k => sessionStorage.setItem('vc_ozon_upsell_seen_' + k, '1'));
+['vc_ozon_upsell_seen', 'vc_ozon_upsell_seen_remoncie'].forEach(k => sessionStorage.setItem(k, '1'));
+const submit = (p) => { p.w.maybeShowOzonUpsell = () => false; p.w.bk_orderData = null; p.w.submitOrder(); };
+
+for (const dir of ['', 'uk/', 'ru/', 'en/']) {
+  const L = dir ? dir.slice(0, 2) : 'pl';
+  // apartments
+  const A = '/' + dir + 'sprzatanie-mieszkan-i-domow-krakow.html';
+  const fresh = async () => open(A);
+  let p = await fresh();
+  const tabs = ['wspomagajace', 'generalne', 'szczegolowe'];
+  for (const tab of tabs) {
+    for (let i = 0; i < 5; i++) { p.w.acDeselect(tab); pickRow(p, 'acr-' + tab + '-' + i); submit(p); judge(L + ' flat ' + tab + ' bracket ' + i, p); }
+    p.w.acDeselect(tab); pickRow(p, 'acr-' + tab + '-5', 127.5); submit(p); judge(L + ' flat ' + tab + ' 127.5 m2', p);
+    p.w.acDeselect(tab);
+  }
+  for (const tab of ['generalne', 'szczegolowe']) for (const z of ['zone-0', 'zone-1', 'zone-2']) {
+    p.w.acDeselect(tab); pickRow(p, 'acr-' + tab + '-' + z, 7); submit(p); judge(L + ' flat zone ' + tab + ' ' + z, p); p.w.acDeselect(tab);
+  }
+  p.f.remove(); p = await fresh();
+  pickRow(p, 'acr-generalne-1');
+  const freq = p.d.querySelectorAll('.freq-tab');
+  for (const i of [1, 2, 3]) { freq[i].click(); submit(p); judge(L + ' flat regular ×' + (i + 1), p); }
+  pickRow(p, 'acr-wspomagajace-1');
+  submit(p); judge(L + ' flat two kinds, same format', p);
+  p.w.selectFormat('mixed'); submit(p); judge(L + ' flat mixed format', p);
+  p.f.remove(); p = await fresh();
+  pickRow(p, 'acr-generalne-2');
+  p.d.querySelectorAll('li[data-name-id]').forEach(li => { if (li.dataset.nameId !== 'wl1') li.click(); });
+  submit(p); judge(L + ' flat all add-ons', p);
+  p.d.querySelectorAll('li.selected .qty-wrap .qty-btn:last-of-type').forEach(b => b.click());
+  p.d.querySelectorAll('li.selected input.qty-input').forEach(i => { i.value = 80; i.dispatchEvent(new p.w.Event('input', { bubbles: true })); });
+  submit(p); judge(L + ' flat all add-ons, quantities changed', p);
+  p.f.remove();
+  // move-out
+  p = await open('/' + dir + 'sprzatanie-po-wyprowadzce-krakow.html');
+  for (const cat of ['zmeb', 'bezmeb']) {
+    for (let i = 0; i < 5; i++) { pickRow(p, 'acr-' + cat + '-' + i); submit(p); judge(L + ' move-out ' + cat + ' ' + i, p); }
+    pickRow(p, 'acr-' + cat + '-5', 134); submit(p); judge(L + ' move-out ' + cat + ' 134 m2', p);
+  }
+  p.d.querySelectorAll('li[onclick^="toggleAddon("], li[onclick="toggleOzonAddon(this)"]').forEach(li => li.click());
+  submit(p); judge(L + ' move-out all add-ons', p);
+  p.d.querySelectorAll('li.selected input.qty-input').forEach(i => { i.value = 3; i.dispatchEvent(new p.w.Event('input', { bubbles: true })); });
+  submit(p); judge(L + ' move-out quantities changed', p);
+  p.f.remove();
+  // turnkey post-renovation
+  p = await open('/' + dir + 'sprzatanie-po-remoncie-krakow.html');
+  const area = p.d.getElementById('pk-area');
+  if (!area) errors.push(L + ' renovation: calculator not rendered');
+  else {
+    for (const m2 of [1, 35, 47.5, 90, 160]) { type(p.w, area, m2); submit(p); judge(L + ' renovation ' + m2, p); }
+    p.d.querySelectorAll('li[data-name-id]').forEach(li => li.click());
+    submit(p); judge(L + ' renovation all add-ons', p);
+  }
+  p.f.remove();
+  // windows
+  p = await open('/' + dir + 'mycie-okien.html');
+  const idx = p.w.getCurrentSeasonIdx();
+  for (const cat of ['zwykle', 'remont']) {
+    p.d.querySelector('#acr-' + cat + '-' + idx + ' .ac-row-hdr').click();
+    type(p.w, p.d.getElementById('wc-' + cat + '-' + idx), 12);
+    p.w.balStep(cat, idx, 2);
+    submit(p); judge(L + ' windows ' + cat, p);
+  }
+  p.f.remove();
+}
+document.getElementById('out').textContent = (fails || errors.length ? 'FAILS: ' + fails + ', page errors: ' + errors.length : 'ALL PASS') + '  (' + count + ' orders × 2 dates)\n' + bad.slice(0, 25).join('\n') + '\n' + [...new Set(errors)].slice(0, 15).join('\n');
+window.__done = true;
+</script>

@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <script src="assets/js/cookie-consent.js?v=20261110a"></script>
-<script src="assets/js/window-tariffs.js?v=1"></script>
+<script src="assets/js/window-tariffs.js?v=2"></script>
 <meta charset="UTF-8">
 <script>try{localStorage.setItem('vc_lang','pl')}catch(e){}</script>
   <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
@@ -374,13 +374,13 @@ window.addEventListener('load',function(){ if(!location.hash){ window.scrollTo(0
         <span class="ai-p">25 zł/m²</span>
         <div class="win-picker-wrap" id="wp-okna-wyprowadzce" onclick="event.stopPropagation()"></div>
       </li>
-      <li onclick="toggleAddon(this,'balustrady',20,'szt.',1)">
+      <li onclick="toggleAddon(this,'balustrady',VCWindowTariffs.balRate(),'szt.',1)">
         <div class="add-check">✓</div>
         <svg class="ai-ico" aria-hidden="true"><use href="#nic-shield"></use></svg>
         <span class="ai-n" id="extraBalustrady">Balustrady</span>
         <span class="ai-p">20 zł</span>
         <div class="qty-wrap">
-          <input class="qty-input" type="number" min="1" step="1" value="1" onclick="event.stopPropagation()" oninput="addonQtyChange(this,'balustrady',20)">
+          <input class="qty-input" type="number" min="1" step="1" value="1" onclick="event.stopPropagation()" oninput="addonQtyChange(this,'balustrady',VCWindowTariffs.balRate())">
           <span class="qty-unit">szt.</span>
         </div>
       </li>
@@ -1301,7 +1301,7 @@ function toggleAddWindow(li, instanceKey) {
 }
 function initWindowPicker() {
   wpBuild('okna-wyprowadzce', 'wp-okna-wyprowadzce');
-  try { var _wl = document.getElementById('extra1'); VCWindowTariffs.syncAddonRow(_wl && _wl.closest('li'), 'plain'); } catch(e) {}
+  try { VCWindowTariffs.syncBalustradeRow(document.querySelector('li[onclick*="\'balustrady\'"]')); var _wl = document.getElementById('extra1'); VCWindowTariffs.syncAddonRow(_wl && _wl.closest('li'), 'plain'); } catch(e) {}
   wpOnChange('okna-wyprowadzce', function(m2){
     var li = document.getElementById('extra1') ? document.getElementById('extra1').closest('li') : null;
     if (li) winAddonSync(li, 'okna', VCWindowTariffs.rate('plain'), m2);
@@ -1371,7 +1371,7 @@ function submitOrder(){
     areaM2: (SEL && SEL.m2) ? SEL.m2 : null,
     serviceLines: (SEL && SEL.price > 0) ? [{
       slug: (SEL.cat === 'bezmeb') ? 'wyprowadzka-bez-mebli' : 'sprzatanie-po-wyprowadzce',
-      m2: SEL.m2 || 0, price: SEL.price, qty: 1
+      m2: SEL.m2 || 0, price: SEL.price, qty: 1, bracket: SEL.m2 ? null : SEL.idx
     }] : null,
     windows: (function(){ var w = selectedAddons.filter(function(a){ return a.id === 'okna' && a.price > 0; })[0]; return w ? { kind: 'plain', m2: w.qty, standalone: false, total: w.price, key: 'wp:okna' } : null; })(),
     price: total
@@ -1618,7 +1618,7 @@ window.addEventListener('load', function(){
 <script src="assets/js/nav.js?v=20261109a"></script>
 <script src="assets/js/site-texts-sync.js?v=20261029a" defer></script>
 <script src="assets/js/analytics.js?v=1"></script>
-<script src="assets/js/booking.js?v=20261110a"></script>
+<script src="assets/js/booking.js?v=20261208a"></script>
 <script src="assets/js/quote-prefill.js?v=1"></script>
 <script src="assets/js/mobile-order.js?v=1"></script>
 <script src="assets/js/window-picker.js?v=2"></script>

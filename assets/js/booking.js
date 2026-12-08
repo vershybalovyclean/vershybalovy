@@ -104,7 +104,7 @@
       errNotAccepted:'Zamówienie NIE zostało przyjęte.',
       errWa:'Wyślij zamówienie samodzielnie przez WhatsApp',
       winRow:'Mycie okien ({season}): {m2} m² × {rate} zł = {total} zł',
-      priceChanged:'Cena mycia okien zależy od terminu wykonania usługi. Dla wybranego terminu została przeliczona (zmiana: {delta} zł). Zamówienie NIE zostało jeszcze przyjęte — sprawdź podsumowanie powyżej i potwierdź nową cenę.',
+      priceChanged:'Cena została przeliczona według aktualnego cennika i wybranego terminu (zmiana: {delta} zł). Zamówienie NIE zostało jeszcze przyjęte — sprawdź podsumowanie powyżej i potwierdź nową cenę.',
       priceConfirm:'Potwierdzam nową cenę i wysyłam zamówienie',
       priceStale:'Cennik na tej stronie jest nieaktualny. Zamówienie NIE zostało przyjęte. Odśwież stronę (Ctrl+F5) i złóż zamówienie ponownie albo skontaktuj się z nami.',
       savedAddrLabel:'Adres',manualAddrOpt:'✏️ Inny adres (wpisz ręcznie)',
@@ -161,7 +161,7 @@
       errNotAccepted:'Замовлення НЕ прийнято.',
       errWa:'Надішліть замовлення самостійно у WhatsApp',
       winRow:'Миття вікон ({season}): {m2} m² × {rate} zł = {total} zł',
-      priceChanged:'Ціна миття вікон залежить від дати виконання послуги. Для обраної дати її перераховано (зміна: {delta} zł). Замовлення ЩЕ НЕ прийнято — перевірте підсумок вище та підтвердьте нову ціну.',
+      priceChanged:'Ціну перераховано за актуальним прайсом та обраною датою (зміна: {delta} zł). Замовлення ЩЕ НЕ прийнято — перевірте підсумок вище та підтвердьте нову ціну.',
       priceConfirm:'Підтверджую нову ціну та надсилаю замовлення',
       priceStale:'Ціни на цій сторінці застаріли. Замовлення НЕ прийнято. Оновіть сторінку (Ctrl+F5) і оформіть замовлення ще раз або зв’яжіться з нами.',
       savedAddrLabel:'Адреса',manualAddrOpt:'✏️ Інша адреса (ввести вручну)',
@@ -218,7 +218,7 @@
       errNotAccepted:'Заказ НЕ принят.',
       errWa:'Отправьте заказ самостоятельно в WhatsApp',
       winRow:'Мытьё окон ({season}): {m2} m² × {rate} zł = {total} zł',
-      priceChanged:'Цена мытья окон зависит от даты выполнения услуги. Для выбранной даты она пересчитана (изменение: {delta} zł). Заказ ЕЩЁ НЕ принят — проверьте итог выше и подтвердите новую цену.',
+      priceChanged:'Цена пересчитана по актуальному прайсу и выбранной дате (изменение: {delta} zł). Заказ ЕЩЁ НЕ принят — проверьте итог выше и подтвердите новую цену.',
       priceConfirm:'Подтверждаю новую цену и отправляю заказ',
       priceStale:'Цены на этой странице устарели. Заказ НЕ принят. Обновите страницу (Ctrl+F5) и оформите заказ снова или свяжитесь с нами.',
       savedAddrLabel:'Адрес',manualAddrOpt:'✏️ Другой адрес (ввести вручную)',
@@ -275,7 +275,7 @@
       errNotAccepted:'Your order has NOT been accepted.',
       errWa:'Send the order yourself via WhatsApp',
       winRow:'Window cleaning ({season}): {m2} m² × {rate} zł = {total} zł',
-      priceChanged:'The window cleaning price depends on the service date. It has been recalculated for the chosen date (change: {delta} zł). Your order has NOT been placed yet — check the summary above and confirm the new price.',
+      priceChanged:'The price has been recalculated according to the current price list and the chosen date (change: {delta} zł). Your order has NOT been placed yet — check the summary above and confirm the new price.',
       priceConfirm:'I confirm the new price and place the order',
       priceStale:'The prices on this page are out of date. Your order has NOT been accepted. Please refresh the page (Ctrl+F5) and place the order again, or contact us.',
       savedAddrLabel:'Address',manualAddrOpt:'✏️ Another address (enter manually)',
@@ -452,7 +452,7 @@
     bk_ensureSummary();
     // Window cleaning: the rate follows the SERVICE date (assets/js/window-tariffs.js) — re-priced whenever the date changes.
     var winIso = bk_selectedDate ? bk_isoDate(bk_selectedDate) : null;
-    if(d.windows && window.VCWindowTariffs) window.VCWindowTariffs.repriceOrder(d, winIso);
+    if(window.VCWindowTariffs) window.VCWindowTariffs.repriceOrder(d, winIso);
     var rows = [];
     if(d.service) { d.service.split('|').forEach(function(l){ rows.push([bk_t('ordService'), l.trim()]); }); }
     if(Array.isArray(d.serviceNotes)) d.serviceNotes.forEach(function(l){ if(l) rows.push([bk_t('ordService'), String(l)]); }); // separate characteristics (e.g. soiling level), not part of the service name
@@ -973,6 +973,29 @@
   }
   // Price-change confirmation (window cleaning, see the 409 handling in bk_submit): a note with the new price and an
   // explicit confirm button, shown above the error line. Nothing the client typed is cleared.
+  // Applies a price recalculated by the server from the catalogue (409 price_changed with `recalculated`).
+  // Returns how much the final amount changes (0 = this page cannot reach the server's price: reload it).
+  function bk_applyRecalculated(d, r){
+    if(!d || !r || !(r.base >= 0)) return 0;
+    var before = bk_finalPrice(d.price);
+    (r.serviceLines || []).forEach(function(l){
+      var line = (d.serviceLines || [])[l.index];
+      if(!line) return;
+      line.price = l.price;
+      if(d.regularPlan && Array.isArray(d.regularPlan.lines)) d.regularPlan.lines.forEach(function(p){ if(p.slug === line.slug) p.unit = l.price; });
+    });
+    (r.addons || []).forEach(function(x){ (d.addons || []).forEach(function(a){ if(a && a.key === x.key) a.price = x.price; }); });
+    d.price = r.base;
+    if(d.regularPlan){
+      d.regularPlan.serviceBase = r.serviceBase;
+      d.regularPlan.discountAmount = r.discountAmount;
+      d.regularPlan.afterDiscount = r.serviceBase - r.discountAmount;
+      d.regularPlan.addonsTotal = r.addonsTotal;
+      d.regularPlan.baseTotal = r.base;
+    }
+    bk_promoApplied = (r.promo && bk_promoApplied) ? { discount_type: r.promo.discount_type, discount_value: r.promo.discount_value, min_order_amount: bk_promoApplied.min_order_amount, code: bk_promoApplied.code } : null;
+    return bk_finalPrice(d.price) - before;
+  }
   var bk_lastPriceDelta = 0;
   function bk_showPriceNote(d, delta){
     if(typeof delta === 'number') bk_lastPriceDelta = delta;
@@ -1007,7 +1030,7 @@
     var slotDisplay = slotObj?bk_slotDisplayLabel(slotObj):''; // visitor's language — recap
     var dateLabel = bk_selectedDate.toLocaleDateString(locale,{weekday:'long',day:'numeric',month:'long'});
     var d = window.bk_orderData||{};
-    if(d.windows && window.VCWindowTariffs) window.VCWindowTariffs.repriceOrder(d, bk_isoDate(bk_selectedDate));
+    if(window.VCWindowTariffs) window.VCWindowTariffs.repriceOrder(d, bk_isoDate(bk_selectedDate));
     // The server recalculated the window price and the client has not confirmed it yet: show the note again, send nothing.
     if(!bk_priceAck){ bk_showPriceNote(d, null); return; }
     var hwEligible = bk_isHalloweenEligible(bk_isoDate(bk_selectedDate));
@@ -1183,7 +1206,11 @@
     .catch(function(err){
       // 409 price_changed: nothing was created. Apply the server's recalculated window lines, keep every field the client
       // filled in, and wait for an explicit confirmation of the new price (bk_showPriceNote → bk_priceConfirmClick).
-      var priceDelta = (err && err.code === 'price_changed' && err.body && window.VCWindowTariffs) ? window.VCWindowTariffs.applyServerLines(d, err.body.lines, bk_isoDate(bk_selectedDate)) : 0;
+      var priceDelta = 0;
+      if(err && err.code === 'price_changed' && err.body){
+        if(err.body.recalculated) priceDelta = bk_applyRecalculated(d, err.body.recalculated);
+        else if(window.VCWindowTariffs) priceDelta = window.VCWindowTariffs.applyServerLines(d, err.body.lines, bk_isoDate(bk_selectedDate));
+      }
       if(priceDelta !== 0){
         bk_priceAck = false;
         bk_submitting = false;

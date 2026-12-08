@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <script src="assets/js/cookie-consent.js?v=20261110a"></script>
-<script src="assets/js/window-tariffs.js?v=1"></script>
+<script src="assets/js/window-tariffs.js?v=2"></script>
 <script>window.VC_HAS_PIXEL = true;</script>
 <meta charset="UTF-8">
 <script>try{localStorage.setItem('vc_lang','pl')}catch(e){}</script>
@@ -1941,6 +1941,14 @@ var SRV_SHORT = [
    ru:{name:'Сложные случаи',desc:'Технический аудит, дезинфекция, озонирование и возвращение квартиры к жизни — с полной конфиденциальностью.',price:'от 300 zł',link:'/trudne-przypadki-sprzatanie-krakow'},
    en:{name:'Difficult cases',desc:'Technical audit, disinfection, ozone treatment and bringing the apartment back to life — with full discretion.',price:'from 300 zł',link:'/trudne-przypadki-sprzatanie-krakow'}}
 ];
+
+// Window cleaning is seasonal (assets/js/window-tariffs.js): show the rate of the current season.
+if(window.VCWindowTariffs) SRV_SHORT.forEach(function(s){
+  ['pl','uk','ru','en'].forEach(function(l){
+    var o = s[l];
+    if(o && o.link.indexOf('mycie-okien') !== -1) o.price = o.price.replace(/\d+(?= zł\/m²)/, VCWindowTariffs.rate('plain'));
+  });
+});
 
 function renderSrvShort() {
   var g = document.getElementById('srv-short-grid');

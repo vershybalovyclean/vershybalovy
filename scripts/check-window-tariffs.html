@@ -10,6 +10,11 @@ subSrc = subSrc.replace('import { randomUUID, createHash } from "node:crypto";',
   'const randomUUID=()=>crypto.randomUUID(); const createHash=()=>{let s="";return {update(x){s+=x;return this},digest(){const u=new Uint8Array(32);for(let i=0;i<s.length;i++)u[i%32]=(u[i%32]*31+s.charCodeAt(i))&255;return u}}};')
   .replace('from "./_window_tariffs.js"', 'from "' + twUrl + '"');
 globalThis.Buffer = { from: (u) => { const b = Uint8Array.from(u); b.toString = () => [...b].map(x => x.toString(16).padStart(2, '0')).join(''); return b; } };
+const hwUrl = URL.createObjectURL(new Blob([await (await realFetch('/api/_halloween.js')).text()], {type:'text/javascript'}));
+subSrc = subSrc.replace('from "./_halloween.js"', 'from "' + hwUrl + '"');
+const prSrc = (await (await realFetch('/api/_pricing.js')).text()).replace('from "./_window_tariffs.js"', 'from "' + twUrl + '"');
+const prUrl = URL.createObjectURL(new Blob([prSrc], {type:'text/javascript'}));
+subSrc = subSrc.replace('from "./_pricing.js"', 'from "' + prUrl + '"');
 const SUB = await import(URL.createObjectURL(new Blob([subSrc], {type:'text/javascript'})));
 const handler = SUB.default;
 let calls = [];
@@ -74,7 +79,7 @@ r = C({ scheduledDate: '2026-11-05', service: 'Sprzątanie generalne', areaM2: 5
 r = C({ scheduledDate: '2026-11-05', service: 'Mycie okien — Zima', areaM2: 10, windows: { total: 400 }, addons: [add('ok:balustrady-winter', 2, 50)] }); T('C1 balustrades winter 2×50 ok', r && r.ok);
 r = C({ scheduledDate: '2026-11-05', service: 'Mycie okien — Zima', areaM2: 10, windows: { total: 400 }, addons: [add('ok:balustrady-season', 2, 20)] }); T('C2 balustrades season key in winter → mismatch, key winter, +60', r && !r.ok && r.baseDelta === 60 && r.lines.find(l => l.kind === 'balustrade').key === 'ok:balustrady-winter', r);
 // ---- full handler (stubbed network) ----
-const body = (o) => Object.assign({ name: 'Test Test', phone: '600 100 200', service: 'Sprzątanie generalne', comment: 'REZERWACJA\nData: x\nAdres: Testowa 1, 30-001 Kraków\n', clientNote: '', scheduledDate: '2026-11-05', scheduledTime: '10:00', address: 'Testowa 1, 30-001 Kraków', price: 900, addons: [], paymentMethod: 'cash', postalCode: '30-001', requestId: crypto.randomUUID(), serviceLines: [{ slug: 'sprzatanie-mieszkan-generalne', price: 500, qty: 1, m2: 60 }] }, o);
+const body = (o) => Object.assign({ name: 'Test Test', phone: '600 100 200', service: 'Sprzątanie generalne', comment: 'REZERWACJA\nData: x\nAdres: Testowa 1, 30-001 Kraków\n', clientNote: '', scheduledDate: '2027-01-05', scheduledTime: '10:00', address: 'Testowa 1, 30-001 Kraków', price: 900, addons: [], paymentMethod: 'cash', postalCode: '30-001', requestId: crypto.randomUUID(), serviceLines: [{ slug: 'sprzatanie-mieszkan-generalne', price: 500, qty: 1, m2: 60 }] }, o);
 async function post(b) { calls = []; let status = 0, json = null; const res = { status(s) { status = s; return this; }, json(v) { json = v; return this; }, setHeader() {} }; await handler({ method: 'POST', body: b }, res); return { status, json, saved: calls.filter(c => c.url.includes('/rest/v1/requests') || c.url.includes('request_addons')).length, mail: calls.filter(c => c.url.includes('resend')).length, tg: calls.filter(c => /telegram|tg|notify/i.test(c.url)).length, calls }; }
 let p = await post(body({ addons: [add('ms:wl1', 10, 250)], price: 900 }));
 T('H1 stale winter window price → 409 price_changed, nothing saved, no e-mail', p.status === 409 && p.json.code === 'price_changed' && p.json.success === false && p.calls.every(c => !/rest\/v1\/request|resend/.test(c.url)), { s: p.status, j: p.json, urls: p.calls.map(c => c.url) });
@@ -87,7 +92,7 @@ p = await post(body({ scheduledDate: undefined, scheduledTime: undefined, addres
 T('H5 contact form (no date) is not price-checked', p.status !== 409, p.status);
 p = await post(body({ scheduledDate: '2027-07-07', addons: [add('ms:wl1', 10, 250)], price: 750 }));
 T('H6 season date with 25 → accepted', p.status === 200 && p.json.success === true);
-p = await post(body({ scheduledDate: '2026-11-05', addons: [add('ms:wl1', 10, 400)], price: 1050, regularPlan: null }));
+p = await post(body({ scheduledDate: '2027-01-05', addons: [add('ms:wl1', 10, 400)], price: 1050, regularPlan: null }));
 T('H7 order date in winter but "placed in summer" is irrelevant (service date decides) → ok', p.status === 200);
 p = await post(body({ service: 'Mycie okien — Zima', areaM2: 10, windows: { kind: 'plain', m2: 10, standalone: true, total: 250 }, price: 250, serviceLines: undefined, addons: [] }));
 T('H8 stand-alone stale 250 in winter → 409 with 400', p.status === 409 && p.json.lines[0].price === 400 && p.json.lines[0].standalone === true, p.json);

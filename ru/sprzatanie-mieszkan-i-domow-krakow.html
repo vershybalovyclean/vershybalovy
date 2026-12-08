@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru"><head>
 <script src="/assets/js/cookie-consent.js?v=20261110a"></script>
-<script src="/assets/js/window-tariffs.js?v=1"></script>
+<script src="/assets/js/window-tariffs.js?v=2"></script>
 <meta charset="UTF-8"><script>try{localStorage.setItem('vc_lang','ru')}catch(e){}</script>
 <script>try{localStorage.setItem('vc_lang','pl')}catch(e){}</script>
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png">
@@ -3814,6 +3814,7 @@ function toggleAddWindow(li, instanceKey) {
 function initWindowPicker() {
   wpBuild('wl1-mieszkan', 'wp-wl1-mieszkan');
   VCWindowTariffs.syncAddonRow(document.querySelector('li[data-name-id="wl1"]'), 'plain');
+  VCWindowTariffs.syncBalustradeRow(document.querySelector('li[data-name-id="wl2"]'));
   wpOnChange('wl1-mieszkan', function(m2){
     var li = document.querySelector('li[data-name-id="wl1"]');
     if (li) winAddonSync(li, 'wl1', VCWindowTariffs.rate('plain'), m2);
@@ -4025,6 +4026,7 @@ function submitOrder() {
   var TIER_PL = {wspomagajace:'Wspomagające', generalne:'Generalne', szczegolowe:'Szczegółowe'};
   var areaNotesPl = [];   // one entry per tier: {tier, text, isRange}, PL
   var analyticsLines = [];
+  var pricedBy = {};   // tab key -> {bracket} or {zone} the price came from (checked by api/submit)
   function isRowActive(id){ var r = document.getElementById(id); return !!(r && r.classList.contains('active')); }
 
   TAB_MAP.forEach(function(t) {
@@ -4048,9 +4050,11 @@ function submitOrder() {
       detail = bk_rangeLabel(M2_BRACKETS[fixedIdx]);
       detailPl = bk_rangeLabel(M2_BRACKETS[fixedIdx], 'pl');
       isRange = true;
+      pricedBy[t.key] = { bracket: fixedIdx };
     } else if(zk && isRowActive('acr-' + t.key + '-' + zk)) {
       var zInp = document.getElementById('ac-inp-' + t.key + '-' + zk);
       var zM2 = zInp ? parseFloat(zInp.value) : 0;
+      pricedBy[t.key] = { zone: { key: zk, m2: zM2 || 0 } };
       detail = ZONE_NAMES[curLang][zk] + (zM2 > 0 ? ', ' + zM2 + ' m²' : '');
       detailPl = ZONE_NAMES.pl[zk] + (zM2 > 0 ? ', ' + zM2 + ' m²' : '');
     }
@@ -4109,12 +4113,12 @@ function submitOrder() {
   // services.slug even in MIXED orders (service_id itself stays null server-side
   // when >1 tier, same as today — see orderServiceSlug above).
   var structuredServiceLines = orderedTabKeys.map(function(key){
-    return {
+    return Object.assign({
       slug: TAB_TO_SLUG[key] || null,
       m2: acM2[key] || 0,
       price: acPrice[key] || 0,
       qty: tabMult[key] || 1
-    };
+    }, pricedBy[key] || {});
   });
   // Regular series (2/3/4 visits per month): the monthly amounts the calculator already computed above (no new price formula) — the server
   // only DISTRIBUTES this total across the visits. Not sent for one-time orders.
@@ -4200,7 +4204,7 @@ function addonsToForm() {
 <script src="/assets/js/nav.js?v=20261109a"></script>
 <script src="/assets/js/site-texts-sync.js?v=20261029a" defer=""></script>
 <script src="/assets/js/analytics.js?v=1"></script>
-<script src="/assets/js/booking.js?v=20261110a"></script>
+<script src="/assets/js/booking.js?v=20261208a"></script>
 <script src="/assets/js/quote-prefill.js?v=1"></script>
 <script src="/assets/js/mobile-order.js?v=1"></script>
 <script src="/assets/js/window-picker.js?v=2"></script>

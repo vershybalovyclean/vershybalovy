@@ -1,5 +1,6 @@
 import { randomUUID, createHash } from "node:crypto";
-import { checkWindowPricing, catalogKey, isWindowAddonKey } from "./_window_tariffs.js";
+import { checkWindowPricing, catalogKey, isWindowAddonKey, isBalustradeExtraKey } from "./_window_tariffs.js";
+import { checkPricing, CATALOG_SLUGS } from "./_pricing.js";
 import { evaluateHalloweenGifts, isVerifiedHalloweenGift } from "./_halloween.js";
 
 // ── Outbound calls with a hard timeout ───────────────────────────────────────────────
@@ -14,7 +15,7 @@ const TIMEOUT_DEFAULT_MS = 4000;
 function fetchT(url, opts, ms) {
   const o = Object.assign({}, opts || {});
   if (!o.signal && typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-    const isLookup = /\/rest\/v1\/(rpc\/resolve_|services\?|properties\?)|\/auth\/v1\/user/.test(String(url));
+    const isLookup = /\/rest\/v1\/(rpc\/resolve_|rpc\/get_public_|rpc\/validate_|services\?|properties\?)|\/auth\/v1\/user/.test(String(url));
     o.signal = AbortSignal.timeout(ms || (isLookup ? TIMEOUT_LOOKUP_MS : TIMEOUT_DEFAULT_MS));
   }
   return globalThis.fetch(url, o);
@@ -609,6 +610,47 @@ async function missingCatalogKeys(keys, SUPABASE_URL, SUPABASE_ANON_KEY) {
   }
 }
 
+// Current cleaning tariffs and the ozonation base price (public data). Parts that cannot be read stay null.
+async function loadPriceCatalog(SUPABASE_URL, SUPABASE_ANON_KEY) {
+  const out = { services: null, ozon: null };
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return out;
+  const root = SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/";
+  const headers = { "Content-Type": "application/json", "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY };
+  const read = async (path, opts) => {
+    try {
+      const r = await fetchT(root + path, Object.assign({ headers }, opts));
+      const rows = r.ok ? await r.json() : null;
+      return Array.isArray(rows) ? rows : null;
+    } catch (error) {
+      return null;
+    }
+  };
+  const [services, ozon] = await Promise.all([
+    read("services?slug=in.(" + CATALOG_SLUGS.join(",") + ")&is_active=eq.true&select=slug,base_price,price_per_m2,area_tiers"),
+    read("rpc/get_public_addon_prices", { method: "POST", body: "{}" })
+  ]);
+  if (services) out.services = Object.fromEntries(services.filter((r) => r && r.slug).map((r) => [r.slug, r]));
+  if (ozon) out.ozon = Object.fromEntries(ozon.map((r) => [r.name, Number(r.price)]));
+  return out;
+}
+
+// undefined = could not be checked, null = no such valid code, otherwise the row of validate_promo_code.
+async function lookupPromo(promoCode, SUPABASE_URL, SUPABASE_ANON_KEY) {
+  if (!promoCode) return null;
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return undefined;
+  try {
+    const r = await fetchT(SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/validate_promo_code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY },
+      body: JSON.stringify({ p_code: String(promoCode).slice(0, 80) })
+    });
+    const rows = r.ok ? await r.json() : null;
+    return Array.isArray(rows) ? (rows[0] || null) : undefined;
+  } catch (error) {
+    return undefined;
+  }
+}
+
 // Halloween campaign GRATIS add-ons: the whole decision (server clock vs 08.11.2026 00:00 Europe/Warsaw,
 // cleaning date 26.10–07.11, gift key vs the kind of cleaning ordered) is made once per request in
 // api/_halloween.js (evaluateHalloweenGifts). Only add-ons it confirmed carry a server-side marker;
@@ -761,7 +803,7 @@ async function insertSupabaseRequest(data) {
         marketing_photo_consent: typeof data.marketingPhotoConsent === "boolean" ? data.marketingPhotoConsent : null,
         promo_code: data.promoCode || null,
         promo_discount_amount: (typeof data.promoDiscountAmount === "number") ? data.promoDiscountAmount : 0,
-        ...turnkeyLevelNote(data),
+        ...staffNote(data),
         ...attribution
     };
 
@@ -930,6 +972,13 @@ function turnkeyLevelNote(data) {
   return note ? { internal_notes: note } : {};
 }
 
+// internal_notes written by the website: the turnkey soiling level and/or the "price not verified" mark.
+const PRICE_UNVERIFIED_NOTE_PL = "⚠ Цена не проверена по каталогу / Cena nie została zweryfikowana z cennikiem — проверьте перед подтверждением.";
+function staffNote(data) {
+  const parts = [turnkeyLevelNote(data).internal_notes, data.priceUnverified ? PRICE_UNVERIFIED_NOTE_PL : null].filter(Boolean);
+  return parts.length ? { internal_notes: parts.join("\n") } : {};
+}
+
 // Limits for the "[POWTÓRKA]" retry notice. Kept in memory of the running function
 // instance (no extra storage needed): best-effort across cold starts, but it bounds any
 // burst that reaches a warm instance — which is exactly what a replay loop does.
@@ -994,6 +1043,7 @@ export default async function handler(req, res) {
   // Window-cleaning price check (api/_window_tariffs.js): the season is the SERVICE date. A window line that does not match
   // the tariff for that date is never saved silently and never replaced behind the client's back: nothing is created, the
   // recalculated lines go back (409 price_changed) and the browser asks the client to confirm the new price, then resends.
+  let priceUnverified = null; // reasons, when the price of a booking could not be fully checked
   if (scheduledDate) {
     const winCheck = checkWindowPricing(req.body);
     if (winCheck && !winCheck.ok) {
@@ -1003,17 +1053,34 @@ export default async function handler(req, res) {
         lines: winCheck.lines.map((l) => ({ kind: l.kind, key: l.key, oldKey: l.oldKey || null, standalone: !!l.standalone, qty: l.qty, price: l.price, claimed: l.claimed }))
       });
     }
+    // Cleaning, other add-ons, regular-order discount, night surcharge and promo code (api/_pricing.js). A proven
+    // difference creates nothing and goes back for confirmation; what cannot be checked is accepted and marked.
+    const sbUrl = process.env.supabase_url, sbKey = process.env.Supabase_anon_key;
+    const [catalog, promo] = await Promise.all([loadPriceCatalog(sbUrl, sbKey), lookupPromo(req.body.promoCode, sbUrl, sbKey)]);
+    const priceCheck = checkPricing(req.body, catalog, promo, winCheck);
+    if (priceCheck.status === "invalid") {
+      return res.status(400).json({ error: "Nieprawidłowa cena", code: "invalid_price" });
+    }
+    if (priceCheck.status === "mismatch") {
+      return res.status(409).json({
+        success: false, code: "price_changed", error: "The price differs from the current price list",
+        lines: [], recalculated: priceCheck.recalculated
+      });
+    }
+    if (priceCheck.status === "unverified") priceUnverified = priceCheck.reasons;
+    if (isFinite(priceCheck.promoAmount)) promoDiscountAmount = priceCheck.promoAmount;
     // Catalogue key by SERVICE date and kind of window cleaning, decided here (never from the browser). Public keys are
     // unchanged (ms:wl1, wp:okna, pr:wl1); in winter they resolve to the "-winter" catalogue rows. If a row is missing
     // the order is refused BEFORE anything is saved or sent — a window line must never land on a wrong catalogue service.
-    if (Array.isArray(addons) && addons.some((a) => a && typeof a.key === "string" && isWindowAddonKey(a.key))) {
-      const winKeys = addons.filter((a) => a && typeof a.key === "string" && isWindowAddonKey(a.key)).map((a) => catalogKey(a.key, scheduledDate));
+    const seasonal = (a) => a && typeof a.key === "string" && (isWindowAddonKey(a.key) || isBalustradeExtraKey(a.key));
+    if (Array.isArray(addons) && addons.some(seasonal)) {
+      const winKeys = addons.filter(seasonal).map((a) => catalogKey(a.key, scheduledDate));
       const missing = await missingCatalogKeys(winKeys, process.env.supabase_url, process.env.Supabase_anon_key);
       if (missing && missing.length) {
         console.error("window catalogue row missing", missing, scheduledDate);
         return res.status(503).json({ success: false, code: "catalog_unavailable", error: "Window cleaning catalogue row is not available for the chosen date" });
       }
-      addons = addons.map((a) => (a && typeof a.key === "string" && isWindowAddonKey(a.key)) ? Object.assign({}, a, { key: catalogKey(a.key, scheduledDate) }) : a);
+      addons = addons.map((a) => seasonal(a) ? Object.assign({}, a, { key: catalogKey(a.key, scheduledDate) }) : a);
     }
   }
   // From here on name/phone/e-mail are single-line, control-character-free strings
@@ -1074,7 +1141,7 @@ export default async function handler(req, res) {
   let inserted = null; // true | "partial" | "duplicate" | false (hasBooking only)
   const seriesOut = {}; // filled by insertSupabaseRequest when a monthly series was created
   if (hasBooking) {
-    inserted = await insertSupabaseRequest({ regularPlan, seriesOut, name, phone, service, comment, clientNote, partnerCode, promoCode, serviceSlug, email, address, scheduledDate, scheduledTime, price, clientToken, propertyId, clientLanguage, addons, areaM2, cleaningLevel, freqTimes, serviceLines, paymentMethod, invoiceRequested, marketingPhotoConsent, promoDiscountAmount, gclid, gbraid, wbraid, utm_source, utm_medium, utm_campaign, utm_term, utm_content, landing_page, first_visit_at, id: requestId });
+    inserted = await insertSupabaseRequest({ priceUnverified: !!priceUnverified, regularPlan, seriesOut, name, phone, service, comment, clientNote, partnerCode, promoCode, serviceSlug, email, address, scheduledDate, scheduledTime, price, clientToken, propertyId, clientLanguage, addons, areaM2, cleaningLevel, freqTimes, serviceLines, paymentMethod, invoiceRequested, marketingPhotoConsent, promoDiscountAmount, gclid, gbraid, wbraid, utm_source, utm_medium, utm_campaign, utm_term, utm_content, landing_page, first_visit_at, id: requestId });
   }
 
   // Confirmed duplicate = this exact order is already saved. The client gets success and
@@ -1108,6 +1175,10 @@ export default async function handler(req, res) {
     mailText = "UWAGA: ta rezerwacja NIE została zapisana w systemie (awaria bazy danych). Klient dostał komunikat o błędzie i może ponowić zgłoszenie. Oddzwoń lub dopisz zlecenie ręcznie.\n\n" + text;
   } else if (inserted === "partial") {
     mailText = "UWAGA: rezerwacja zapisana, ale jej pozycje (usługi/dodatki) nie zostały w pełni zapisane w systemie — uzupełnij ręcznie wg treści poniżej.\n\n" + text;
+  }
+
+  if (priceUnverified) {
+    mailText = "⚠ CENA NIE ZOSTAŁA ZWERYFIKOWANA z cennikiem (" + priceUnverified.join(", ").slice(0, 200) + ") — sprawdź przed potwierdzeniem.\n\n" + mailText;
   }
 
   // Regular orders: ONE message for the team with all visits (series) or a manual-scheduling note (other combinations).

@@ -3,13 +3,13 @@
 # lastmod/changefreq/priority берутся из строк ниже (значения польских страниц из действующего sitemap). Юридические страницы (noindex) в sitemap не входят.
 cd "$(dirname "$0")/../.." || exit 1
 B=https://www.vershclean.pl
-LIST='index|2026-10-29|weekly|1.0
-sprzatanie-mieszkan-i-domow-krakow|2026-10-29|weekly|0.9
-sprzatanie-po-remoncie-krakow|2026-10-29|weekly|0.9
-sprzatanie-po-wyprowadzce-krakow|2026-10-29|weekly|0.9
-trudne-przypadki-sprzatanie-krakow|2026-10-22|weekly|0.8
-mycie-okien|2026-10-22|weekly|0.8
-poznaj-nas|2026-10-29|monthly|0.6
+LIST='index|2026-12-08|weekly|1.0
+sprzatanie-mieszkan-i-domow-krakow|2026-12-08|weekly|0.9
+sprzatanie-po-remoncie-krakow|2026-12-08|weekly|0.9
+sprzatanie-po-wyprowadzce-krakow|2026-12-08|weekly|0.9
+trudne-przypadki-sprzatanie-krakow|2026-11-10|weekly|0.8
+mycie-okien|2026-11-10|weekly|0.8
+poznaj-nas|2026-11-10|monthly|0.6
 program-partnerski|2026-10-29|monthly|0.6'
 url() { # slug lang
   if [ "$1" = index ]; then [ "$2" = pl ] && echo "$B/" || echo "$B/$2"; else [ "$2" = pl ] && echo "$B/$1" || echo "$B/$2/$1"; fi

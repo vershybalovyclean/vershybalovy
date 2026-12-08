@@ -42,16 +42,23 @@ var VC_WIN = {
   // d.windows = { kind, m2, standalone, total, key (add-on row key), labels (standalone service labels by season) },
   // d.balustrade = { qty, total } (stand-alone page only; its add-on row carries the PER-PIECE price).
   // Only the window lines move; the rest of d.price (cleaning, other add-ons, regular-order discount) is untouched.
+  // Balustrade extra of the apartment / move-out pages: its line carries the TOTAL (rate × pieces).
+  var BAL_EXTRA = { 'ms:wl2': 1, 'wp:balustrady': 1 };
   function repriceOrder(d, iso){
-    if (!d || !d.windows || !iso) return false;
+    if (!d || !iso) return false;
     var w = d.windows, delta = 0, changed = false;
-    if (w.lockIso === iso) return false; // the server's recalculation for this very date stands until the date changes
-    var total = money(w.kind, w.m2, iso, !!w.standalone);
-    if (total !== w.total) {
+    if (d.lockIso === iso) return false; // the server's recalculation for this very date stands until the date changes
+    (Array.isArray(d.addons) ? d.addons : []).forEach(function(a){
+      if (!a || !BAL_EXTRA[a.key] || !(a.qty > 0)) return;
+      var t = Math.round(balRate(iso) * a.qty);
+      if (t !== a.price) { delta += t - a.price; a.price = t; changed = true; }
+    });
+    var total = w ? money(w.kind, w.m2, iso, !!w.standalone) : 0;
+    if (w && total !== w.total) {
       delta += total - w.total; w.total = total; changed = true;
       if (!w.standalone && Array.isArray(d.addons)) d.addons.forEach(function(a){ if (a && a.key === w.key) a.price = total; });
     }
-    if (w.standalone && w.labels && d.service !== w.labels[seasonFor(iso)]) { d.service = w.labels[seasonFor(iso)]; changed = true; }
+    if (w && w.standalone && w.labels && d.service !== w.labels[seasonFor(iso)]) { d.service = w.labels[seasonFor(iso)]; changed = true; }
     if (d.balustrade && d.balustrade.qty > 0) {
       var bt = d.balustrade.qty * balRate(iso);
       if (bt !== d.balustrade.total) {
@@ -72,13 +79,14 @@ var VC_WIN = {
   function applyServerLines(d, lines, iso){
     if (!d) return 0;
     var delta = 0;
-    if (d.windows && iso) d.windows.lockIso = iso;
+    if (iso) d.lockIso = iso;
     (lines || []).forEach(function(l){
       if (!(l.price >= 0)) return;
       if (l.kind === 'window' && d.windows) {
         if (l.standalone) { delta += l.price - d.windows.total; d.windows.total = l.price; }
         else if (Array.isArray(d.addons)) d.addons.forEach(function(a){ if (a && a.key === l.key) { delta += l.price - a.price; a.price = l.price; d.windows.total = l.price; } });
       }
+      if (l.kind === 'balustrade_line' && Array.isArray(d.addons)) d.addons.forEach(function(a){ if (a && a.key === l.key) { delta += l.price - a.price; a.price = l.price; } });
       if (l.kind === 'balustrade' && d.balustrade && Array.isArray(d.addons)) {
         d.addons.forEach(function(a){ if (a && (a.key === l.key || a.key === l.oldKey)) { delta += l.qty * (l.price - a.price); a.key = l.key; a.price = l.price; d.balustrade.total = l.qty * l.price; } });
       }
@@ -96,6 +104,13 @@ var VC_WIN = {
     li.setAttribute('data-price', String(r));
     var p = li.querySelector('.ai-p'); if (p) { p.textContent = r + ' zł/m²'; p.dataset.pl = r + ' zł/m²'; }
   }
+  // Balustrade add-on row: the price of one piece in the indicative season.
+  function syncBalustradeRow(li){
+    if (!li) return;
+    var r = balRate();
+    li.setAttribute('data-price', String(r));
+    var p = li.querySelector('.ai-p'); if (p) { p.textContent = r + ' zł'; p.dataset.pl = r + ' zł'; }
+  }
   // "(sezonowe — 33 zł/m²)" badge of the after-renovation page.
   function fixBadge(id, kind, lang){
     var el = document.getElementById(id); if (!el) return;
@@ -107,5 +122,5 @@ var VC_WIN = {
     var el = document.getElementById(id); if (!el) return;
     el.textContent = (FROM[lang] || FROM.pl) + rate(kind) + ' zł/m²';
   }
-  window.VCWindowTariffs = { fixFrom: fixFrom, data: W, seasonFor: seasonFor, rate: rate, balRate: balRate, money: money, word: word, repriceOrder: repriceOrder, applyServerLines: applyServerLines, syncAddonRow: syncAddonRow, fixBadge: fixBadge, today: warsawToday };
+  window.VCWindowTariffs = { fixFrom: fixFrom, data: W, seasonFor: seasonFor, rate: rate, balRate: balRate, money: money, word: word, repriceOrder: repriceOrder, applyServerLines: applyServerLines, syncAddonRow: syncAddonRow, syncBalustradeRow: syncBalustradeRow, fixBadge: fixBadge, today: warsawToday };
 })();

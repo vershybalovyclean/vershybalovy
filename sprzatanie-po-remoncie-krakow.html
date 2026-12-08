@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <script src="assets/js/cookie-consent.js?v=20261110a"></script>
-<script src="assets/js/window-tariffs.js?v=1"></script>
+<script src="assets/js/window-tariffs.js?v=2"></script>
 <meta charset="UTF-8">
 <script>try{localStorage.setItem('vc_lang','pl')}catch(e){}</script>
   <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
@@ -737,257 +737,15 @@ function toggleFaq(el){el.parentNode.classList.toggle('open');}
 // after the fact and never goes through applyTranslations()'s static-text pass.
 function vcOdWord(){ return {pl:'od ',uk:'від ',ru:'от ',en:'from '}[typeof lang!=='undefined'?lang:'pl'] || 'od '; }
 
-// ===== TARIFFS =====
-var TIERS = {
-  bez: {label:'Po remoncie — bez mebli', time:'6-14 godzin', zones:[
-    {min:1,  max:35,  label:'do 35 m²', rate:0, minPrice:690},
-    {min:36, max:45,  label:'do 45 m²', rate:0, minPrice:790},
-    {min:46, max:60,  label:'do 60 m²', rate:0, minPrice:990},
-    {min:61, max:75,  label:'do 75 m²', rate:0, minPrice:1190},
-    {min:76, max:90,  label:'do 90 m²', rate:0, minPrice:1390},
-    {min:91, max:999, label:'90+ m²',   rate:15, minPrice:1390}
-  ]},
-  z: {label:'Po remoncie — z meblami', time:'6-14 godzin', zones:[
-    {min:1,  max:35,  label:'do 35 m²', rate:0, minPrice:1050},
-    {min:36, max:45,  label:'do 45 m²', rate:0, minPrice:1290},
-    {min:46, max:60,  label:'do 60 m²', rate:0, minPrice:1530},
-    {min:61, max:75,  label:'do 75 m²', rate:0, minPrice:1790},
-    {min:76, max:90,  label:'do 90 m²', rate:0, minPrice:2050},
-    {min:91, max:999, label:'90+ m²',   rate:22, minPrice:2050}
-  ]}
-};
+// ===== CALCULATOR =====
+// The calculator itself lives in assets/js/remont-pod-klucz.js (loaded last), which replaces renderRows / setTier /
+// updateOrder / submitOrder. The empty functions below only cover calls made before that file has loaded.
 var order = {tier:'bez', zoneIdx:null, m2:0, price:0};
 var selectedAddons = [];
-
-// Syncs the 5 fixed-price tiers (0-90 m²) plus the 90+ per-m² overage rate with the
-// cabinet's Услуги editor (services.area_tiers / services.price_per_m2). TIERS above
-// is the fallback if this fetch fails or the cabinet's tier count doesn't match what
-// this page expects (defensive: never guess a mapping).
-(function syncAreaTiers(){
-  var SYNC_URL = "https://qwwerfvyscrzwvadgudn.supabase.co";
-  var SYNC_KEY = "sb_publishable_DoLfCe_aAMX1mqG1eE7w9A_R06qfDXp";
-  function applyTiers(tierKey, dbTiers, ratePerM2){
-    var zones = TIERS[tierKey].zones;
-    if(!Array.isArray(dbTiers) || dbTiers.length !== zones.length) return;
-    for(var i=0;i<zones.length;i++){
-      var t = dbTiers[i];
-      if(typeof t.price !== 'number') return;
-      zones[i].minPrice = t.price;
-      zones[i].max = (t.to==null) ? 999 : t.to;
-      zones[i].min = (i===0) ? 1 : (dbTiers[i-1].to||0)+1;
-      zones[i].label = (t.to==null) ? ((i>0?dbTiers[i-1].to:0)+'+ m²') : ('do '+t.to+' m²');
-      if(t.to==null && typeof ratePerM2 === 'number') zones[i].rate = ratePerM2;
-    }
-  }
-  fetch(SYNC_URL + "/rest/v1/services?slug=in.(sprzatanie-po-remoncie,remont-z-meblami)&select=slug,area_tiers,price_per_m2", {
-    headers: { apikey: SYNC_KEY, Authorization: "Bearer " + SYNC_KEY }
-  })
-    .then(function(r){ return r.ok ? r.json() : null; })
-    .then(function(rows){
-      if(!rows) return;
-      rows.forEach(function(row){
-        if(row.slug === 'sprzatanie-po-remoncie') applyTiers('bez', row.area_tiers, row.price_per_m2);
-        if(row.slug === 'remont-z-meblami') applyTiers('z', row.area_tiers, row.price_per_m2);
-      });
-      if(typeof renderRows === 'function') renderRows();
-    })
-    .catch(function(){});
-})();
-
 function fmt(n){ return Math.round(n).toLocaleString('pl-PL').replace(/,/g,' ') + ' zł'; }
-
-function setTier(t, btn){
-  order.tier = t; order.zoneIdx = null; order.m2 = 0; order.price = 0;
-  document.querySelectorAll('.tab-2').forEach(function(b){b.classList.remove('active');});
-  if(btn) btn.classList.add('active');
-  var meta = document.getElementById('tier-meta');
-  var tt = TX[lang] || TX.pl;
-  if(meta) meta.innerHTML = (t==='bez') ? tt.tier_meta_bez : tt.tier_meta_z;
-  renderRows();
-  updateOrder();
-}
-
-function zoneLabel(label){
-  if(lang === 'pl' || !label) return label;
-  var m = label.match(/^do (\d+) m²$/);
-  if(m) return ((lang==='uk'||lang==='ru') ? 'до '+m[1]+' m²' : 'up to '+m[1]+' m²');
-  return label; // "90+ m²" style labels are language-independent
-}
-function renderRows(){
-  var wrap = document.getElementById('calc-rows');
-  if(!wrap) return;
-  var zones = TIERS[order.tier].zones;
-  var tt = TX[lang] || TX.pl;
-  var html = '';
-  for(var i=0;i<zones.length;i++){
-    var z = zones[i];
-    if(z.max !== 999){
-      html += '<div class="calc-row calc-fixed" id="cr-'+i+'">'+
-        '<div class="calc-row-hdr" onclick="selectFixed('+i+','+z.minPrice+')">'+
-          '<div class="calc-radio">✓</div>'+
-          '<span class="calc-lbl">'+zoneLabel(z.label)+'</span>'+
-          '<span class="calc-start">'+fmt(z.minPrice)+'</span>'+
-        '</div>'+
-      '</div>';
-    } else {
-      var hint = _t('calc_hint_open', {min:z.min});
-      html += '<div class="calc-row" id="cr-'+i+'">'+
-        '<div class="calc-row-hdr" onclick="selectZone('+i+')">'+
-          '<div class="calc-radio">✓</div>'+
-          '<span class="calc-lbl">'+zoneLabel(z.label)+'</span>'+
-          '<span class="calc-start">'+(tt.calc_start||'od')+' '+fmt(z.minPrice)+'</span>'+
-        '</div>'+
-        '<div class="calc-body">'+
-          '<div class="calc-inp-row">'+
-            '<input class="calc-inp" type="number" id="cinp-'+i+'" min="'+z.min+'" placeholder="m²" autocomplete="off" oninput="calcZone('+i+')">'+
-            '<span class="calc-unit">m²</span>'+
-          '</div>'+
-          '<p class="calc-hint">'+hint+'</p>'+
-          '<div class="calc-result" id="cres-'+i+'"></div>'+
-        '</div>'+
-      '</div>';
-    }
-  }
-  wrap.innerHTML = html;
-  // Restore active row + entered value if a zone was already selected (e.g. after language switch)
-  if(order.zoneIdx !== null){
-    var row = document.getElementById('cr-'+order.zoneIdx);
-    if(row) row.classList.add('active');
-    if(order.m2 > 0){
-      var inp = document.getElementById('cinp-'+order.zoneIdx);
-      if(inp) inp.value = order.m2;
-      var res = document.getElementById('cres-'+order.zoneIdx);
-      if(res){ res.className='calc-result show'; res.innerHTML='✅ '+order.m2+' m² — <strong>'+fmt(order.price)+'</strong>'; }
-    }
-  }
-}
-
-function selectZone(i){
-  if(order.zoneIdx === i){
-    // Clicking the already-active row deselects it
-    var row0 = document.getElementById('cr-'+i);
-    if(row0) row0.classList.remove('active');
-    var res0 = document.getElementById('cres-'+i);
-    if(res0){ res0.className='calc-result'; res0.textContent=''; }
-    var inp0 = document.getElementById('cinp-'+i);
-    if(inp0) inp0.value='';
-    order.zoneIdx = null; order.m2 = 0; order.price = 0;
-    updateOrder();
-    return;
-  }
-  if(order.zoneIdx !== null){
-    var oldRow = document.getElementById('cr-'+order.zoneIdx);
-    if(oldRow) oldRow.classList.remove('active');
-    var oldRes = document.getElementById('cres-'+order.zoneIdx);
-    if(oldRes){ oldRes.className='calc-result'; oldRes.textContent=''; }
-    var oldInp = document.getElementById('cinp-'+order.zoneIdx);
-    if(oldInp) oldInp.value='';
-  }
-  order.zoneIdx = i; order.m2 = 0; order.price = 0;
-  var row = document.getElementById('cr-'+i);
-  if(row) row.classList.add('active');
-  setTimeout(function(){
-    var inp = document.getElementById('cinp-'+i);
-    if(inp) inp.focus();
-  }, 60);
-  updateOrder();
-}
-
-function selectFixed(idx, price){
-  if(order.zoneIdx === idx){
-    var r0 = document.getElementById('cr-'+idx);
-    if(r0) r0.classList.remove('active');
-    order.zoneIdx = null; order.m2 = 0; order.price = 0;
-    updateOrder(); return;
-  }
-  if(order.zoneIdx !== null){
-    var oldRow = document.getElementById('cr-'+order.zoneIdx);
-    if(oldRow) oldRow.classList.remove('active');
-    var oldRes = document.getElementById('cres-'+order.zoneIdx);
-    if(oldRes){ oldRes.className='calc-result'; oldRes.textContent=''; }
-    var oldInp = document.getElementById('cinp-'+order.zoneIdx);
-    if(oldInp) oldInp.value='';
-  }
-  order.zoneIdx = idx; order.m2 = 0; order.price = price;
-  var row = document.getElementById('cr-'+idx);
-  if(row) row.classList.add('active');
-  updateOrder();
-}
-function calcZone(i){
-  var inp = document.getElementById('cinp-'+i);
-  var res = document.getElementById('cres-'+i);
-  var zones = TIERS[order.tier].zones;
-  var z = zones[i];
-  var prevMax = i>0 ? zones[i-1].max : 0;
-  var val = parseFloat(inp.value);
-  if(!val || val <= 0){
-    // K-1: 0 / liczba ujemna → komunikat o błędnym metrażu (puste pole — bez komunikatu); cena zawsze zerowana
-    if(window.vcAreaInputFilled && vcAreaInputFilled(inp)){ res.className='calc-result err show'; res.textContent=vcAreaZeroMsg(); }
-    else { res.className='calc-result'; res.textContent=''; }
-    order.m2=0; order.price=0; updateOrder(); return;
-  }
-  if(val <= prevMax){
-    res.className='calc-result err show';
-    res.textContent='❌ '+val+' m² '+_t('calc_err_below', {max:prevMax});
-    order.m2=0; order.price=0; updateOrder(); return;
-  }
-  if(z.max<999 && val > z.max){
-    res.className='calc-result err show';
-    res.textContent='❌ '+val+' m² '+_t('calc_err_above', {max:z.max});
-    order.m2=0; order.price=0; updateOrder(); return;
-  }
-  var price = (z.max===999)
-    ? z.minPrice + Math.round((val - prevMax) * z.rate)
-    : z.minPrice;
-  order.m2 = val; order.price = price;
-  res.className='calc-result show';
-  res.innerHTML='✅ '+val+' m² — <strong>'+fmt(price)+'</strong>';
-  updateOrder();
-}
-
-
-
-function updateOrder(){
-  var lines = document.getElementById('order-lines');
-  var totalEl = document.getElementById('order-total');
-  var mobTotal = document.getElementById('mob-total');
-  var cta = document.getElementById('order-cta');
-  var tt = TX[lang] || TX.pl;
-  var html = '';
-  var total = 0;
-
-  if(order.price > 0){
-    var tierLabel = (order.tier === 'bez') ? tt.tier_label_bez : tt.tier_label_z;
-    html += '<div class="order-line"><div class="ol-name">'+tierLabel+(order.m2>0?' · '+order.m2+' m²':'')+'</div><div class="ol-val">'+fmt(order.price)+'</div></div>';
-    total += order.price;
-  }
-
-  // Addons (windows etc.)
-  selectedAddons.forEach(function(a){
-    html += '<div class="order-line"><div class="ol-name">'+a.name+'</div><div class="ol-val">'+fmt(a.price)+'</div></div>';
-    total += a.price;
-  });
-
-  if(!html){
-    html = '<div class="order-empty">'+tt.sidebar_empty+'</div>';
-  }
-  lines.innerHTML = html;
-  totalEl.textContent = fmt(total);
-  if(mobTotal) mobTotal.textContent = fmt(total);
-  if(cta) cta.disabled = !(total > 0);
-
-  var mobBar = document.getElementById('mob-bar');
-  if(mobBar) {
-    if(total > 0) { mobBar.classList.add('show'); document.body.classList.add('has-order'); }
-    else { mobBar.classList.remove('show'); document.body.classList.remove('has-order'); }
-  }
-
-  // Karta informacyjna usługi (czas, liczba specjalistów, cena z tego kalkulatora — bez własnej logiki cen)
-  if(window.VCInfoCard){
-    if(order.price > 0 && typeof order.zoneIdx === 'number') VCInfoCard.update('remont', {band: order.zoneIdx, total: total});
-    else VCInfoCard.hide('remont');
-  }
-}
+function setTier(){}
+function renderRows(){}
+function updateOrder(){}
 
 function showToast(msg, ok){
   var t = document.getElementById('toast');
@@ -997,63 +755,7 @@ function showToast(msg, ok){
   setTimeout(function(){ t.classList.remove('show'); }, 3200);
 }
 
-function submitOrder(){
-  var tt = TX[lang] || TX.pl;
-  var total = order.price + selectedAddons.reduce(function(s,a){return s+a.price;},0);
-  if(total <= 0) { alert(tt.submit_no_service); return; }
-
-  if(maybeShowOzonUpsell(submitOrder)) return;
-
-  var tierLabel = (order.tier === 'bez') ? tt.tier_label_bez : tt.tier_label_z;
-  var extrasArr = selectedAddons.map(function(a){ return a.name; });
-  // Fixed-price bracket (zones 0–4, m2 stays 0) → pass the bracket, never its
-  // upper bound as an area. The furniture tier is always part of the label
-  // (it used to be dropped for fixed brackets).
-  var zone = (order.zoneIdx !== null && TIERS[order.tier]) ? TIERS[order.tier].zones[order.zoneIdx] : null;
-  var isRange = !!(zone && zone.max < 999 && !order.m2);
-  var areaDetail = isRange ? bk_rangeLabel(zone.max) : (order.m2 ? order.m2 + ' m²' : '');
-  var serviceLabel = tt.svc_name + ' · ' + tierLabel + (areaDetail ? ' — ' + areaDetail : '');
-
-  var params = new URLSearchParams();
-  params.set('service', serviceLabel);
-  if(order.m2) params.set('area', order.m2);
-  if(extrasArr.length) params.set('extras', extrasArr.join(', '));
-  if(total > 0) params.set('price', total);
-  params.set('lang', lang);
-
-  // Populate booking section
-  bk_orderData = {
-    service: serviceLabel,
-    // Pre-change label format, used only as the GA4 event_label (unchanged).
-    analyticsLabel: tt.svc_name + (order.m2 ? ' · ' + tierLabel : ''),
-    serviceSlug: (order.tier === 'bez') ? 'sprzatanie-po-remoncie' : 'remont-z-meblami',
-    area: order.m2 ? order.m2 + ' m²' : '',
-    areaRange: isRange ? bk_rangeLabel(zone.max, 'pl') : '',
-    extras: extrasArr.join(', '),
-    // Structured snapshot alongside the display strings above (see booking.js) —
-    // selectedAddons already holds the raw {nameId, qty, price} per item.
-    addons: selectedAddons.filter(function(a){ return a.price > 0; }).map(function(a){
-      return { key: 'pr:' + a.nameId, qty: a.qty, price: a.price };
-    }),
-    areaM2: order.m2 || null,
-    // serviceLines carries the SERVICE-only price (order.price, before addons)
-    // so admin-side request_services isn't polluted by the addons total in `price`.
-    windows: (function(){ var w = selectedAddons.filter(function(a){ return a.nameId === 'wl1' && a.price > 0; })[0]; return w ? { kind: 'renovation', m2: w.qty, standalone: false, total: w.price, key: 'pr:wl1' } : null; })(),
-    serviceLines: (order.price > 0) ? [{
-      slug: (order.tier === 'bez') ? 'sprzatanie-po-remoncie' : 'remont-z-meblami',
-      m2: order.m2 || 0, price: order.price, qty: 1
-    }] : null,
-    price: total
-  };
-  bk_renderOrder();
-  var bkSection = document.getElementById('bk-inline-section');
-  if(bkSection) {
-    bkSection.classList.remove('bk-hidden');
-    setTimeout(function(){
-      bkSection.scrollIntoView({behavior:'smooth', block:'start'});
-    }, 80);
-  }
-}
+function submitOrder(){}
 
 function toggleAddCol(head) {
   var col = head.closest('.add-col');
@@ -1442,7 +1144,7 @@ function applyTranslations(l) {
   setTxt('ft-home', t.ft_home);
   setTxt('ft-copy', t.ft_copy);
 
-  // Update dynamic labels that depend on TIERS / tier selection
+  // Update dynamic labels that depend on the tier selection
   var tierMetaEl = document.getElementById('tier-meta');
   if (tierMetaEl) tierMetaEl.innerHTML = (order.tier === 'bez') ? t.tier_meta_bez : t.tier_meta_z;
 
@@ -1549,7 +1251,7 @@ window.addEventListener('load', function(){
 <script src="assets/js/nav.js?v=20261109a"></script>
 <script src="assets/js/site-texts-sync.js?v=20261029a" defer></script>
 <script src="assets/js/analytics.js?v=1"></script>
-<script src="assets/js/booking.js?v=20261110a"></script>
+<script src="assets/js/booking.js?v=20261208a"></script>
 <script src="assets/js/quote-prefill.js?v=1"></script>
 <script src="assets/js/mobile-order.js?v=1"></script>
 <script src="assets/js/window-picker.js?v=2"></script>
