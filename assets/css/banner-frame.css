@@ -1,0 +1,9 @@
+/* Outer frame of a banner — the values of the pre-Christmas banner (xmas-banner.css), kept as the site standard.
+   For a new banner add class="banner-frame" to its container. It sets ONLY the outer look: corners, shadow, offsets from
+   the page edges and clipping. Height, background and everything inside stay the banner's own.
+   Do not use it on calculators, forms or service cards. Load it after the page stylesheets. */
+.banner-frame{width:calc(100% - 48px);max-width:1200px;margin:10px auto;box-sizing:border-box;
+  border-radius:16px;overflow:hidden;box-shadow:0 6px 18px rgba(74,52,28,.14)}
+@media(max-width:700px){
+  .banner-frame{width:calc(100% - 20px);margin:8px auto}
+}

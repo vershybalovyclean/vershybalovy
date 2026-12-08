@@ -3,9 +3,9 @@
 <script src="/assets/js/cookie-consent.js?v=20261110a"></script>
 <meta charset="UTF-8"><script>try{localStorage.setItem('vc_lang','en')}catch(e){}</script>
 <script>try{localStorage.setItem('vc_lang','pl')}catch(e){}</script>
-  <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="/assets/img/favicon-192.png">
-  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/xmas/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/img/xmas/favicon-192.png">
+  <link rel="apple-touch-icon" href="/assets/img/xmas/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#2563eb">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -165,6 +165,7 @@ window.addEventListener('load',function(){ if(!location.hash){ window.scrollTo(0
   <link rel="stylesheet" href="/assets/css/base.css?v=20261013a">
   <link rel="stylesheet" href="/assets/css/zbierackosc.css?v=3">
   <link rel="stylesheet" href="/assets/css/mobile-tabbar.css?v=20261008a">
+<link rel="stylesheet" href="/assets/css/banner-frame.css?v=1">
 </head>
 <body class="has-mobile-tabbar scenario-zb" id="page-body">
 <svg style="display:none" aria-hidden="true">
@@ -214,7 +215,7 @@ window.addEventListener('load',function(){ if(!location.hash){ window.scrollTo(0
 
 <header>
   <a href="/en" class="hdr-logo classic-logo">
-    <img src="/assets/img/logo-classic.webp" width="1037" height="450" alt="Vershy Property Care">
+    <img src="/assets/img/xmas/logo-header.webp" width="1037" height="450" alt="Vershy Property Care">
     <div class="hdr-brand">Vershy Property Care<small>Premium Cleaning &amp; Property Services</small></div>
   </a>
   <button class="burger" onclick="toggleNav()"><span></span><span></span><span></span></button>
@@ -247,7 +248,7 @@ window.addEventListener('load',function(){ if(!location.hash){ window.scrollTo(0
   </nav>
 </header>
 
-<div class="hero-zb"><img src="/assets/img/zbierackosc-hero.webp" alt="" loading="eager" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center bottom;z-index:0"><div style="position:absolute;inset:0;background:linear-gradient(100deg,rgba(15,23,42,.88) 0%,rgba(15,23,42,.68) 38%,rgba(15,23,42,.3) 65%,rgba(15,23,42,.1) 100%);z-index:1"></div><div style="position:relative;z-index:2">
+<div class="hero-zb banner-frame"><img src="/assets/img/zbierackosc-hero.webp" alt="" loading="eager" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center bottom;z-index:0"><div style="position:absolute;inset:0;background:linear-gradient(100deg,rgba(15,23,42,.88) 0%,rgba(15,23,42,.68) 38%,rgba(15,23,42,.3) 65%,rgba(15,23,42,.1) 100%);z-index:1"></div><div style="position:relative;z-index:2">
   <div class="hero-badge" id="hero-badge" style="margin-bottom:6px;padding:3px 12px;font-size:11px">Difficult cases</div>
   <h1 id="hero-h1" style="font-size:clamp(19px,2.4vw,27px);margin-bottom:5px">Difficult Cleaning Cases in <em>Kraków</em></h1>
   <p class="hero-sub" id="hero-sub" style="max-width:520px;margin:0 auto 12px;font-size:14px;line-height:1.5">Hoarding, long-term neglect, smoke damage and soot residue — we assess every case individually and prepare a quote matched to the real situation.</p>
@@ -740,8 +741,8 @@ window.addEventListener('load',function(){ if(!location.hash){ window.scrollTo(0
 <div class="div"></div>
 
 <!-- FINAL CTA -->
-<section style="padding:56px 28px">
-  <div class="zb-final-cta">
+<section style="padding:46px 0">
+  <div class="zb-final-cta banner-frame">
     <h2 id="final-h2">Ready for the <em style="color:#86efac;font-style:normal">first step?</em></h2>
     <p id="final-p">Request a free contact — we'll walk you through the process and answer your questions. We always set the scope of work and the price individually, after assessing the situation.</p>
     <div class="zb-final-cta-btns">
@@ -760,8 +761,8 @@ window.addEventListener('load',function(){ if(!location.hash){ window.scrollTo(0
   <div class="ft2-top">
     <div class="ft2-brand-block">
       <div class="ft-logo-row">
-        <img src="/assets/img/logo.png" alt="Vershy Property Care" style="width:100px;height:auto;display:block">
-        <div class="ft-brand">Vershy Property Care</div>
+        <img src="/assets/img/xmas/logo-wide.webp" alt="Vershy Property Care" style="width:170px;max-width:100%;height:auto;display:block;box-sizing:content-box;background:#fff;border-radius:12px;padding:8px 10px">
+        <div class="ft-brand" hidden>Vershy Property Care</div>
       </div>
       <p class="ft-slogan" id="fslogan">Premium Cleaning &amp; Property Services</p>
       <div class="ft2-soc">
@@ -809,7 +810,7 @@ window.addEventListener('load',function(){ if(!location.hash){ window.scrollTo(0
 
 <button id="btt" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
 
-<script src="/assets/js/nav.js?v=20261109a"></script>
+<script src="/assets/js/nav.js?v=20261208x"></script>
 <script src="/assets/js/site-texts-sync.js?v=20261029a" defer=""></script>
 <script src="/assets/js/analytics.js?v=1"></script>
 <script>
@@ -1702,7 +1703,7 @@ document.addEventListener('DOMContentLoaded', function(){ applyTranslations(loca
 <nav class="mobile-tabbar" aria-label="Mobile navigation">
   <a href="/en" class="mtb-item"><span class="mtb-icon"><svg aria-hidden="true"><use href="#nic-home"></use></svg></span><span class="mtb-label" id="mtb-lbl-home">Home</span></a>
   <a data-vc-call="" href="tel:+48514363538" class="mtb-item"><span class="mtb-icon"><svg aria-hidden="true"><use href="#nic-phone"></use></svg></span><span class="mtb-label" id="mtb-lbl-call">Call</span></a>
-  <button type="button" class="mtb-item mtb-cta" onclick="toggleNav()"><span class="mtb-cta-icon"><img src="/assets/img/logo.png" alt=""></span><span class="mtb-label" id="mtb-lbl-more">More</span></button>
+  <button type="button" class="mtb-item mtb-cta" onclick="toggleNav()"><span class="mtb-cta-icon"><img src="/assets/img/xmas/logo-v.webp" alt=""></span><span class="mtb-label" id="mtb-lbl-more">More</span></button>
   <a href="https://wa.me/48514363538" target="_blank" class="mtb-item"><span class="mtb-icon"><svg aria-hidden="true"><use href="#nic-chat"></use></svg></span><span class="mtb-label" id="mtb-lbl-chat">Chat</span></a>
   <a href="/en/program-partnerski" class="mtb-item"><span class="mtb-icon"><svg aria-hidden="true"><use href="#nic-partner"></use></svg></span><span class="mtb-label" id="mtb-lbl-account">Partner</span></a>
 </nav>

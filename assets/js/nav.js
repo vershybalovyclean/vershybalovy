@@ -28,7 +28,7 @@ var SEASONAL_CAMPAIGN = { halloweenLogo: true };
         a.classList.add('halloween-campaign');
         a.classList.remove('classic-logo');
       } else {
-        if (img) img.src = '/assets/img/logo-classic.webp';
+        if (img) img.src = '/assets/img/xmas/logo-header.webp';
         a.classList.add('classic-logo');
         a.classList.remove('halloween-campaign');
       }
@@ -41,7 +41,7 @@ var SEASONAL_CAMPAIGN = { halloweenLogo: true };
         img.src = '/assets/img/logo-halloween-v.webp';
         img.classList.add('halloween-v-icon');
       } else {
-        img.src = '/assets/img/logo.png';
+        img.src = '/assets/img/xmas/logo-v.webp';
         img.classList.remove('halloween-v-icon');
       }
     });

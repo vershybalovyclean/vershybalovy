@@ -18,9 +18,9 @@
 <meta name="google-site-verification" content="_wCcmjhviza5f79zdM5Zz02cj5a5jKR4ByOexm00Z1k" />
 
   <!-- FAVICON / PWA icons -->
-  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/favicon-192.png">
-  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/xmas/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/xmas/favicon-192.png">
+  <link rel="apple-touch-icon" href="assets/img/xmas/apple-touch-icon.png">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#2563eb">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -87,6 +87,8 @@ window.addEventListener('load',function(){ if(!location.hash){ window.scrollTo(0
   <link rel="stylesheet" href="assets/css/hero-home.css?v=6">
   <link rel="stylesheet" href="assets/css/mobile-tabbar.css?v=20261008a">
   <link rel="stylesheet" href="assets/css/index-mobile.css?v=5">
+<link rel="stylesheet" href="assets/css/xmas-banner.css?v=2">
+<link rel="stylesheet" href="assets/css/banner-frame.css?v=1">
 </head>
 <body class="has-mobile-tabbar">
 <svg style="display:none" aria-hidden="true">
@@ -136,7 +138,7 @@ window.addEventListener('load',function(){ if(!location.hash){ window.scrollTo(0
 <!-- HEADER -->
 <header>
   <a href="#home" class="hdr-logo classic-logo">
-    <img src="assets/img/logo-classic.webp" width="1037" height="450" alt="Vershy Property Care">
+    <img src="assets/img/xmas/logo-header.webp" width="1037" height="450" alt="Vershy Property Care">
     <div class="hdr-brand">Vershy Property Care<small>Premium Cleaning & Property Services</small></div>
   </a>
   <button class="burger" onclick="toggleNav()" id="header-burger"><span></span><span></span><span></span></button>
@@ -169,8 +171,24 @@ window.addEventListener('load',function(){ if(!location.hash){ window.scrollTo(0
   </nav>
 </header>
 
+<!-- XMAS BANNER (pre-Christmas offer; hides itself after 24.12.2026) -->
+<aside class="xmas-banner" id="xmas-banner" aria-labelledby="xmas-title">
+  <div class="xmas-card">
+    <div class="xmas-text">
+      <h2 class="xmas-title" id="xmas-title"><span aria-hidden="true">🎄</span> Generalne sprzątanie przed świętami</h2>
+      <p class="xmas-deals"><span>Mieszkania <strong>−15%</strong></span><span>Domy <strong>−20%</strong></span></p>
+      <p class="xmas-note">Rabat na całe zamówienie, również na wybrane usługi dodatkowe. Kraków i okolice.</p>
+      <a class="xmas-btn" href="https://wa.me/48514363538?text=Dzie%C5%84%20dobry!%20Czy%20maj%C4%85%20Pa%C5%84stwo%20wolny%20termin%20na%20sprz%C4%85tanie%20przed%20%C5%9Bwi%C4%99tami%3F" target="_blank" rel="noopener">Sprawdź wolny termin na WhatsApp</a>
+    </div>
+    <div class="xmas-photo">
+      <img src="assets/img/xmas-desktop.webp" alt="Świąteczny salon" width="1920" height="720" decoding="async">
+    </div>
+  </div>
+</aside>
+<script>if(new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Warsaw'})>'2026-12-24'){var xb=document.getElementById('xmas-banner');if(xb)xb.remove();}</script>
+
 <!-- HERO -->
-<section class="hero hero-home" id="home">
+<section class="hero hero-home banner-frame" id="home">
   <picture>
     <source media="(max-width:600px)" srcset="assets/img/hero-home-mobile.webp" type="image/webp">
     <source srcset="assets/img/hero-home-desktop-1200.webp 1200w, assets/img/hero-home-desktop.webp 1774w" sizes="100vw" type="image/webp">
@@ -392,8 +410,8 @@ window.addEventListener('load',function(){ if(!location.hash){ window.scrollTo(0
 <div class="div"></div>
 
 <!-- PET BANNER -->
-<section style="padding:8px 16px 56px">
-  <div class="pet-banner fi">
+<section style="padding:0 0 46px">
+  <div class="pet-banner banner-frame fi">
     <img src="assets/img/unsplash-1601758228041-f3b2795255f1-900.jpg" alt="Sprzątanie przyjazne zwierzętom">
     <div class="pet-banner-body">
       <div class="pet-banner-badge">🐾 <span id="pb-badge">Z myślą o zwierzętach</span></div>
@@ -550,8 +568,8 @@ window.addEventListener('load',function(){ if(!location.hash){ window.scrollTo(0
   <div class="ft2-top">
     <div class="ft2-brand-block">
       <div class="ft-logo-row">
-        <img src="assets/img/logo.png" alt="Vershy Property Care" style="width:100px;height:auto;display:block">
-        <div class="ft-brand">Vershy Property Care</div>
+        <img src="assets/img/xmas/logo-wide.webp" alt="Vershy Property Care" style="width:170px;max-width:100%;height:auto;display:block;box-sizing:content-box;background:#fff;border-radius:12px;padding:8px 10px">
+        <div class="ft-brand" hidden>Vershy Property Care</div>
       </div>
       <p class="ft-slogan" id="fslogan">Od jednego mieszkania po całe budynki.<br>Jedna jakość. Jeden standard.</p>
       <div class="ft2-soc">
@@ -2244,12 +2262,12 @@ observeFI();
 <nav class="mobile-tabbar" aria-label="Nawigacja mobilna">
   <a href="/" class="mtb-item"><span class="mtb-icon"><svg aria-hidden="true"><use href="#nic-home"></use></svg></span><span class="mtb-label" id="mtb-lbl-home">Strona główna</span></a>
   <a href="#home" class="mtb-item"><span class="mtb-icon"><svg aria-hidden="true"><use href="#nic-calendar"></use></svg></span><span class="mtb-label" id="mtb-lbl-order">Zamów</span></a>
-  <button type="button" class="mtb-item mtb-cta" onclick="toggleNav()"><span class="mtb-cta-icon"><img src="assets/img/logo.png" alt=""></span><span class="mtb-label" id="mtb-lbl-more">Więcej</span></button>
+  <button type="button" class="mtb-item mtb-cta" onclick="toggleNav()"><span class="mtb-cta-icon"><img src="assets/img/xmas/logo-v.webp" alt=""></span><span class="mtb-label" id="mtb-lbl-more">Więcej</span></button>
   <a href="https://wa.me/48514363538" target="_blank" class="mtb-item"><span class="mtb-icon"><svg aria-hidden="true"><use href="#nic-chat"></use></svg></span><span class="mtb-label" id="mtb-lbl-chat">Czat</span></a>
   <a data-vc-call href="tel:+48514363538" class="mtb-item"><span class="mtb-icon"><svg aria-hidden="true"><use href="#nic-phone"></use></svg></span><span class="mtb-label" id="mtb-lbl-account">Zadzwoń</span></a>
 </nav>
 
-<script src="assets/js/nav.js?v=20261109a"></script>
+<script src="assets/js/nav.js?v=20261208x"></script>
 <script src="assets/js/site-texts-sync.js?v=20261029a" defer></script>
 <script src="assets/js/analytics.js?v=1"></script>
 <script src="assets/js/locale-fixes.js?v=20261030a"></script>
