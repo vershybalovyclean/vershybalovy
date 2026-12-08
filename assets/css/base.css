@@ -1566,3 +1566,26 @@ footer.ft2{background:#0d1526;color:#94a3b8;padding:56px 24px 24px}
   section{padding-left:16px;padding-right:16px}
   .eco-section{padding-left:16px!important;padding-right:16px!important}
 }
+
+/* ─── "Nowość" menu item (desktop menu + mobile "Więcej" sheet) ───
+   Brand green→blue gradient text and a small twinkling sparkle. Animations use only
+   background-position / opacity / transform, so the item never changes size and the
+   other menu items never move. */
+.nav-new{display:inline-flex;align-items:center;gap:4px}
+.nav-new-txt,.hng-new-label{
+  background:linear-gradient(90deg,#16a34a,#0ea5e9 45%,#2563eb 70%,#16a34a);background-size:220% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+  font-weight:800;animation:navNewShimmer 6s ease-in-out infinite}
+.nav-new-star{width:9px;height:9px;flex:none;fill:#0ea5e9;transform-origin:center;
+  animation:navNewTwinkle 2.8s ease-in-out infinite}
+.hdr-nav a.nav-new.active,.hdr-nav a.nav-new:hover{border-color:#bae6fd;background:linear-gradient(135deg,#f0fdf4,#eff6ff)}
+@keyframes navNewShimmer{0%,100%{background-position:0% 0}50%{background-position:100% 0}}
+@keyframes navNewTwinkle{0%,100%{opacity:.35;transform:scale(.75) rotate(0deg)}50%{opacity:1;transform:scale(1.15) rotate(20deg)}}
+/* mobile sheet: one full-width card above the unchanged 4×3 grid */
+.hdr-nav-grid a.hng-new{grid-column:1/-1;flex-direction:row;justify-content:center;gap:10px;min-height:56px;
+  padding:10px 14px;background:linear-gradient(135deg,#f0fdf4 0%,#ecfeff 55%,#eff6ff 100%);border-color:#bae6fd}
+.hdr-nav-grid a.hng-new .hng-new-icon{background:linear-gradient(135deg,#dcfce7,#e0f2fe);border-color:#bae6fd}
+.hdr-nav-grid a.hng-new .hng-new-icon .nav-new-star{width:16px;height:16px;fill:#0ea5e9}
+.hdr-nav-grid a.hng-new .hng-new-label{width:auto;font-size:14px;line-height:1.2;-webkit-line-clamp:1}
+.hdr-nav-grid a.hng-new > .nav-new-star{width:10px;height:10px}
+@media (prefers-reduced-motion:reduce){.nav-new-txt,.hng-new-label,.nav-new-star{animation:none}.nav-new-star{opacity:.9}}

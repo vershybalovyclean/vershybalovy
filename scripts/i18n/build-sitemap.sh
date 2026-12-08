@@ -9,8 +9,9 @@ sprzatanie-po-remoncie-krakow|2026-12-08|weekly|0.9
 sprzatanie-po-wyprowadzce-krakow|2026-12-08|weekly|0.9
 trudne-przypadki-sprzatanie-krakow|2026-11-10|weekly|0.8
 mycie-okien|2026-11-10|weekly|0.8
-poznaj-nas|2026-11-10|monthly|0.6
-program-partnerski|2026-10-29|monthly|0.6'
+poznaj-nas|2026-12-09|monthly|0.6
+program-partnerski|2026-10-29|monthly|0.6
+nowosc|2026-12-09|monthly|0.5'
 url() { # slug lang
   if [ "$1" = index ]; then [ "$2" = pl ] && echo "$B/" || echo "$B/$2"; else [ "$2" = pl ] && echo "$B/$1" || echo "$B/$2/$1"; fi
 }

@@ -1,0 +1,134 @@
+/* Vershy Property Care — "Nowość" page (approved teaser composition).
+   Loaded ONLY by the four nowosc pages (/nowosc, /uk/nowosc, /ru/nowosc, /en/nowosc).
+   Everything is scoped to .nw-stage, which sits inside the site's standard
+   .banner-frame (corners, shadow, outer gaps). Fonts come from the site's fonts.css.
+   All text is plain HTML: fully readable without JavaScript. */
+
+.nw-stage{
+  --vh1:calc((100vh - 150px) / 100);   /* 1% of the height left under the site header */
+  --nw-navy-0:#01040f;
+  --nw-navy-1:#061335;
+  --nw-navy-2:#0c2a6e;
+  --nw-green:#7ddc2e;
+  --nw-cyan:#22c3f0;
+  --nw-blue:#1d5fe0;
+  --mx:.5; --my:.42;            /* pointer position 0..1 (set by script) */
+  --px:0;  --py:0;              /* parallax offset -1..1 (set by script) */
+}
+.nw-stage{position:relative; isolation:isolate; color:#fff; text-align:center;
+  font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased; background:var(--nw-navy-0)}
+.nw-stage *,.nw-stage *::before,.nw-stage *::after{box-sizing:border-box}
+
+/* ---------------- background ---------------- */
+.nw-bg{position:absolute; inset:0; z-index:0; overflow:hidden; pointer-events:none;
+  background:
+    radial-gradient(110% 80% at 50% 38%, var(--nw-navy-2) 0%, var(--nw-navy-1) 42%, var(--nw-navy-0) 85%);
+  animation:nw-fade 1.2s ease both}
+.nw-glow{position:absolute; left:50%; top:40%; width:min(130vw,calc(130 * var(--vh1))); aspect-ratio:1;
+  transform:translate(-50%,-50%);
+  background:radial-gradient(closest-side, rgba(60,150,255,.34), rgba(34,195,240,.12) 45%, rgba(10,30,90,0) 72%);
+  animation:nw-breathe 9s ease-in-out infinite}
+@keyframes nw-breathe{0%,100%{opacity:.75;transform:translate(-50%,-50%) scale(1)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}}
+
+.nw-wave{position:absolute; width:120vmax; height:60vmax; border-radius:50%; opacity:.22; mix-blend-mode:screen; will-change:transform}
+.nw-wave.w1{left:-40vmax; top:-18vmax; background:radial-gradient(closest-side, rgba(125,220,46,.55), rgba(125,220,46,0)); animation:nw-drift1 38s ease-in-out infinite}
+.nw-wave.w2{right:-45vmax; top:calc(30 * var(--vh1)); background:radial-gradient(closest-side, rgba(34,195,240,.6), rgba(34,195,240,0)); animation:nw-drift2 46s ease-in-out infinite}
+.nw-wave.w3{left:10vw; bottom:-38vmax; background:radial-gradient(closest-side, rgba(29,95,224,.7), rgba(29,95,224,0)); animation:nw-drift3 52s ease-in-out infinite}
+@keyframes nw-drift1{0%,100%{transform:translate(0,0) rotate(0)}50%{transform:translate(18vmax,10vmax) rotate(12deg)}}
+@keyframes nw-drift2{0%,100%{transform:translate(0,0) rotate(0)}50%{transform:translate(-16vmax,-8vmax) rotate(-10deg)}}
+@keyframes nw-drift3{0%,100%{transform:translate(0,0)}50%{transform:translate(10vmax,-12vmax)}}
+
+.nw-particles{position:absolute; inset:0; width:100%; height:100%}
+.nw-spot{position:absolute; inset:0; opacity:0; transition:opacity 1.2s ease;
+  background:radial-gradient(520px circle at calc(var(--mx) * 100%) calc(var(--my) * 100%), rgba(120,200,255,.10), rgba(120,200,255,0) 70%)}
+.nw-stage.nw-pointer .nw-spot{opacity:1}
+.nw-bg::after{content:""; position:absolute; inset:0;
+  background:radial-gradient(130% 95% at 50% 45%, transparent 55%, rgba(0,2,10,.65) 100%)}
+
+/* touch ripple (mobile) */
+.nw-ripple{position:fixed; z-index:1; width:16px; height:16px; margin:-8px 0 0 -8px; border-radius:50%; pointer-events:none;
+  border:1px solid rgba(150,215,255,.55); box-shadow:0 0 18px rgba(90,180,255,.35);
+  animation:nw-ripple 1.4s cubic-bezier(.2,.7,.2,1) forwards}
+@keyframes nw-ripple{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(9)}}
+
+/* ---------------- content ---------------- */
+.nw-main{position:relative; z-index:2; min-height:max(560px, calc(100vh - 150px)); min-height:max(560px, calc(100svh - 150px));
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:clamp(28px,calc(5 * var(--vh1)),56px) 20px clamp(36px,calc(6 * var(--vh1)),64px); text-align:center}
+
+.nw-logo{display:block; width:clamp(105px, min(13.75vw, calc(15.6 * var(--vh1))), 172px); height:auto; margin:0 0 clamp(4px,calc(1 * var(--vh1)),12px);
+  filter:drop-shadow(0 8px 26px rgba(0,8,30,.6));
+  transform:translate3d(calc(var(--px) * -4px), calc(var(--py) * -3px), 0)}
+
+.nw-qm{position:relative; width:clamp(180px, min(46vw, calc(33 * var(--vh1))), 340px); aspect-ratio:300/340; margin:0 auto}
+.nw-qm__float{position:absolute; inset:0; animation:nw-levitate 7.5s ease-in-out 1.8s infinite}
+.nw-qm__parallax{position:absolute; inset:0;
+  transform:translate3d(calc(var(--px) * 14px), calc(var(--py) * 10px), 0) rotateZ(calc(var(--px) * 1.2deg))}
+.nw-qm svg{display:block; width:100%; height:100%; overflow:visible}
+@keyframes nw-levitate{0%,100%{transform:translateY(0)}50%{transform:translateY(-3.2%)}}
+.nw-qm__halo{position:absolute; left:50%; top:52%; width:150%; aspect-ratio:1; transform:translate(-50%,-50%);
+  background:radial-gradient(closest-side, rgba(70,190,255,.30), rgba(125,220,46,.08) 50%, rgba(0,0,0,0) 72%);
+  animation:nw-breathe 6.5s ease-in-out infinite; pointer-events:none}
+
+.nw-text{max-width:min(58rem, 100%); transform:translate3d(calc(var(--px) * -6px), calc(var(--py) * -4px), 0)}
+.nw-h1{margin:clamp(10px,calc(2.4 * var(--vh1)),26px) 0 0; font-family:'Montserrat',system-ui,sans-serif; font-weight:800;
+  font-size:clamp(28px, min(6.4vw, calc(6.2 * var(--vh1))), 60px); line-height:1.08; letter-spacing:-.01em;
+  background:linear-gradient(180deg,#ffffff 30%,#cfe4ff 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+  text-wrap:balance}
+.nw-lead{margin:clamp(12px,calc(2 * var(--vh1)),20px) 0 0; font-weight:300; font-size:clamp(16px, min(2.4vw, calc(2.5 * var(--vh1))), 21px); line-height:1.5;
+  color:rgba(222,236,255,.82); text-wrap:balance}
+.nw-lead span{display:block}
+.nw-lead strong{display:block; font-weight:500; color:#fff}
+.nw-season{display:flex; align-items:center; justify-content:center; gap:.9em; margin:clamp(20px,calc(3.4 * var(--vh1)),34px) 0 0;
+  font-family:'Montserrat',system-ui,sans-serif; font-weight:800; letter-spacing:.36em;
+  font-size:clamp(18px, min(2.7vw, calc(2.9 * var(--vh1))), 26px)}
+.nw-season span{margin-right:-.36em;
+  background:linear-gradient(90deg,#9bf04a,#3fd9f5 55%,#8cc2ff); -webkit-background-clip:text; background-clip:text; color:transparent;
+  filter:drop-shadow(0 0 14px rgba(60,200,255,.45))}
+.nw-season::before,.nw-season::after{content:""; flex:none; width:clamp(22px,7vw,72px); height:2px; border-radius:2px;
+  background:linear-gradient(90deg, rgba(125,220,46,0), var(--nw-green))}
+.nw-season::after{background:linear-gradient(90deg, var(--nw-cyan), rgba(34,195,240,0))}
+.nw-final{margin:clamp(14px,calc(2.4 * var(--vh1)),22px) 0 0; font-size:clamp(14px, min(1.9vw, calc(2 * var(--vh1))), 17px); line-height:1.55;
+  color:rgba(228,238,255,.9); font-style:italic; text-wrap:balance}
+.nw-final span{display:block}
+
+/* brand sparkles on the question mark */
+.nw-spark{transform-box:fill-box; transform-origin:center; opacity:.85; animation:nw-twinkle 3.8s ease-in-out infinite both}
+.nw-spark.s1{animation-delay:2.2s}
+.nw-spark.s2{animation-delay:3.4s; animation-duration:3.1s}
+.nw-spark.s3{animation-delay:4.1s; animation-duration:4.4s}
+@keyframes nw-twinkle{0%,100%{opacity:.15}45%{opacity:1}60%{opacity:.75}}
+/* touch on mobile: halo briefly brightens */
+.nw-stage.nw-touch .nw-qm__halo{opacity:1; filter:brightness(1.35); transition:filter .5s ease}
+
+/* ---------------- entrance sequence ---------------- */
+.nw-in{animation:nw-in 1s cubic-bezier(.2,.8,.2,1) var(--d,0s) both}
+@keyframes nw-in{from{opacity:0;transform:translateY(14px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+.nw-qm.nw-in{animation-name:nw-in-qm; animation-duration:1.4s}
+@keyframes nw-in-qm{from{opacity:0;transform:scale(.88);filter:blur(10px)}to{opacity:1;transform:none;filter:none}}
+@keyframes nw-fade{from{opacity:0}to{opacity:1}}
+
+/* narrow phones */
+@media (max-width:360px){ .nw-season{letter-spacing:.26em} .nw-season span{margin-right:-.26em} }
+/* short landscape screens: let it scroll instead of squeezing */
+@media (max-height:520px) and (orientation:landscape){ .nw-qm{width:clamp(150px,calc(30 * var(--vh1)),220px)} }
+
+/* ---------------- reduced motion: static composition ---------------- */
+@media (prefers-reduced-motion: reduce){
+  .nw-stage *, .nw-stage *::before, .nw-stage *::after{animation:none !important; transition:none !important}
+  .nw-qm__parallax,.nw-logo,.nw-text{transform:none !important}
+}
+.nw-stage.nw-static *, .nw-stage.nw-static *::before, .nw-stage.nw-static *::after{animation:none !important; transition:none !important}
+.nw-stage.nw-static .nw-qm__parallax,.nw-stage.nw-static .nw-logo,.nw-stage.nw-static .nw-text{transform:none !important}
+/* reset site defaults inside the stage (base.css styles h1/p/img globally) */
+.nw-stage h1,.nw-stage p{padding:0; text-transform:none}
+.nw-stage img{max-width:none}
+/* phones: header + top bar + bottom tab bar take ~170px; the stage never hides under the tab bar
+   (body.has-mobile-tabbar already reserves its height) */
+@media (max-width:768px){
+  .nw-stage{--vh1:calc((100vh - 232px) / 100)}
+  .nw-main{min-height:max(500px, calc(100vh - 232px)); min-height:max(500px, calc(100svh - 232px))}
+}
+/* base.css gives every <section> a 20px side padding on phones; the stage has its own inner padding */
+.nw-stage.banner-frame{padding:0!important}

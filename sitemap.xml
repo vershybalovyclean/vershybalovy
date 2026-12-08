@@ -271,7 +271,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://www.vershclean.pl/ru/poznaj-nas"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.vershclean.pl/en/poznaj-nas"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.vershclean.pl/poznaj-nas"/>
-    <lastmod>2026-11-10</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
@@ -282,7 +282,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://www.vershclean.pl/ru/poznaj-nas"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.vershclean.pl/en/poznaj-nas"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.vershclean.pl/poznaj-nas"/>
-    <lastmod>2026-11-10</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
@@ -293,7 +293,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://www.vershclean.pl/ru/poznaj-nas"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.vershclean.pl/en/poznaj-nas"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.vershclean.pl/poznaj-nas"/>
-    <lastmod>2026-11-10</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
@@ -304,7 +304,7 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://www.vershclean.pl/ru/poznaj-nas"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.vershclean.pl/en/poznaj-nas"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.vershclean.pl/poznaj-nas"/>
-    <lastmod>2026-11-10</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
@@ -351,5 +351,49 @@
     <lastmod>2026-10-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://www.vershclean.pl/nowosc</loc>
+    <xhtml:link rel="alternate" hreflang="pl" href="https://www.vershclean.pl/nowosc"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://www.vershclean.pl/uk/nowosc"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://www.vershclean.pl/ru/nowosc"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.vershclean.pl/en/nowosc"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.vershclean.pl/nowosc"/>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://www.vershclean.pl/uk/nowosc</loc>
+    <xhtml:link rel="alternate" hreflang="pl" href="https://www.vershclean.pl/nowosc"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://www.vershclean.pl/uk/nowosc"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://www.vershclean.pl/ru/nowosc"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.vershclean.pl/en/nowosc"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.vershclean.pl/nowosc"/>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://www.vershclean.pl/ru/nowosc</loc>
+    <xhtml:link rel="alternate" hreflang="pl" href="https://www.vershclean.pl/nowosc"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://www.vershclean.pl/uk/nowosc"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://www.vershclean.pl/ru/nowosc"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.vershclean.pl/en/nowosc"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.vershclean.pl/nowosc"/>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://www.vershclean.pl/en/nowosc</loc>
+    <xhtml:link rel="alternate" hreflang="pl" href="https://www.vershclean.pl/nowosc"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://www.vershclean.pl/uk/nowosc"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://www.vershclean.pl/ru/nowosc"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.vershclean.pl/en/nowosc"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.vershclean.pl/nowosc"/>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
   </url>
 </urlset>
