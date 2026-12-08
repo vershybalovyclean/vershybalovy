@@ -39,6 +39,8 @@
     overflow:hidden;
   }
   .mtb-cta .mtb-cta-icon img{width:66%;height:66%;object-fit:contain}
+  /* Christmas V: a wide mark with decorations - it needs a larger box to read as large as the standard one */
+  .mtb-cta .mtb-cta-icon img[src*="img/xmas/"]{width:84%;height:84%}
   /* 01.10: Halloween V — Owner-provided файл это уже готовый круглый бейдж
      (свой фон-круг внутри изображения), не голый значок на прозрачном
      фоне, как обычный logo.png. При стандартных 66% его собственный круг
