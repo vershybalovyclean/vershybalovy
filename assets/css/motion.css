@@ -30,7 +30,7 @@ html.mv-hidden *,html.mv-hidden *::before,html.mv-hidden *::after{animation-play
 
 /* ================= 3. HERO ================= */
 /* 3.1 title */
-html[data-mv-e3_1="B"] .mv-w{display:inline-block;animation:mvRise .62s var(--mv-ease) both;animation-delay:calc(var(--i)*75ms - var(--mv-el,0ms))}
+html[data-mv-e3_1="A"] .mv-t{animation:mvRise .6s var(--mv-ease) both}
 @keyframes mvMaskIn{from{opacity:0;clip-path:inset(-24px 100% -24px -24px);filter:blur(10px);transform:translateX(-14px)}55%{opacity:1}to{opacity:1;clip-path:inset(-24px -24px -24px -24px);filter:none;transform:none}}
 
 /* 3.2 sequence */
@@ -40,7 +40,7 @@ html[data-mv-e3_2="A"] .mv-seq{animation:mvFade .5s var(--mv-ease) both;animatio
 html[data-mv-e3_3] .mv-glint{background-image:linear-gradient(105deg,var(--mv-c) 0 38%,#fff 50%,var(--mv-c) 62% 100%);
   background-size:280% 100%;background-position:130% 0;-webkit-background-clip:text;background-clip:text;color:transparent!important;
   -webkit-text-fill-color:transparent;text-shadow:none!important;filter:drop-shadow(0 2px 6px rgba(0,0,0,.45))}
-html[data-mv-e3_3="B"] .mv-glint{animation:mvGlintLoop 7s calc(1s - var(--mv-el,0ms)) var(--mv-ease) infinite}
+html[data-mv-e3_3="A"] .mv-glint{animation:mvGlint1 1.8s 1s var(--mv-ease) 1 both}
 @keyframes mvGlint1{from{background-position:130% 0}to{background-position:-30% 0}}
 @keyframes mvGlintLoop{0%{background-position:130% 0}22%,100%{background-position:-30% 0}}
 @keyframes mvGlow{0%,100%{filter:drop-shadow(0 2px 6px rgba(0,0,0,.45))}12%{filter:drop-shadow(0 0 14px rgba(147,197,253,.85)) drop-shadow(0 2px 6px rgba(0,0,0,.4))}}
@@ -48,15 +48,11 @@ html[data-mv-e3_3="B"] .mv-glint{animation:mvGlintLoop 7s calc(1s - var(--mv-el,
 /* 3.4 soft light movement */
 .mv-lights{mix-blend-mode:screen;z-index:0}
 .mv-lights::before,.mv-lights::after{content:"";position:absolute;inset:-25%;will-change:transform}
-html[data-mv-e3_4="B"] .mv-lights::before{background:radial-gradient(34% 42% at 24% 40%,rgba(96,165,250,.32),transparent 70%);animation:mvDrift1 8s ease-in-out infinite alternate}
-html[data-mv-e3_4="B"] .mv-lights::after{background:radial-gradient(30% 40% at 78% 62%,rgba(74,222,128,.22),transparent 70%);animation:mvDrift2 10s ease-in-out infinite alternate}
 @keyframes mvDrift1{from{transform:translate(-6%,-3%) scale(1)}to{transform:translate(8%,4%) scale(1.12)}}
 @keyframes mvDrift2{from{transform:translate(6%,3%) scale(1.08)}to{transform:translate(-8%,-4%) scale(1)}}
 @keyframes mvSwirl{from{transform:rotate(-8deg) scale(1)}to{transform:rotate(10deg) scale(1.12)}}
 
 /* 3.5 slow zoom of the photo */
-html[data-mv-e3_5] .mv-bg{transform-origin:68% 40%}
-html[data-mv-e3_5="A"] .mv-bg{animation:mvZoomA 14s ease-in-out infinite alternate}
 @keyframes mvZoomA{to{transform:scale(1.05)}}
 @keyframes mvZoomB{from{transform:scale(1)}to{transform:scale(1.09) translate(-1.2%,.8%)}}
 @keyframes mvZoomC{from{transform:scale(1);filter:brightness(1)}to{transform:scale(1.07);filter:brightness(1.07) saturate(1.06)}}
@@ -86,6 +82,7 @@ html[data-mv-e3_7] .mv-rv.mv-in{opacity:1;transform:none;filter:none}
 @keyframes mvWipe{from{--mv-wx:-20%}to{--mv-wx:120%}}
 @keyframes mvVeilOut{from{opacity:1}to{opacity:0}}
 .mv-veil{background:linear-gradient(180deg,rgba(226,232,240,.52),rgba(148,163,184,.40));backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+html[data-mv-e4_2="B"] .mv-wipe,html[data-mv-e4_2="C"] .mv-wipe{animation:mvWipe 2.8s .3s cubic-bezier(.45,.05,.3,1) both}
 .mv-wipe .mv-veil{-webkit-mask-image:linear-gradient(100deg,transparent calc(var(--mv-wx) - 10%),#000 calc(var(--mv-wx) + 10%));mask-image:linear-gradient(100deg,transparent calc(var(--mv-wx) - 10%),#000 calc(var(--mv-wx) + 10%));animation:none!important}
 .mv-wipe .mv-edge{position:absolute;inset:0;background:linear-gradient(100deg,transparent calc(var(--mv-wx) - 5%),rgba(255,255,255,.6) var(--mv-wx),transparent calc(var(--mv-wx) + 5%))}
 .mv-dust i{position:absolute;top:var(--y);left:var(--x);width:var(--s);height:var(--s);border-radius:50%;background:rgba(226,232,240,.8);opacity:0;animation:mvDust 3.2s ease-in both;animation-delay:var(--dl)}
@@ -123,12 +120,11 @@ html[data-mv-e4_5="A"] .mv-glass::before,html[data-mv-e4_5="A"] .mv-glass::after
 
 /* 4.6 chemical cleaning: textures revealed */
 html[data-mv-e4_6] .mv-tx{transition:filter 1.5s var(--mv-ease),transform 1.5s var(--mv-ease),clip-path 1.3s var(--mv-ease)}
+html[data-mv-e4_6="A"] .mv-tx:not(.mv-in),html[data-mv-e4_6="C"] .mv-tx:not(.mv-in){filter:blur(10px) saturate(.5) contrast(1.15);transform:scale(1.1)}
 html[data-mv-e4_6] .mv-tx.mv-in{filter:none;transform:none;clip-path:inset(0 0 0 0)}
 @media(hover:hover){
-html[data-mv-e4_6="C"] .mv-txcard:hover .mv-tx{transform:scale(1.05)}
 }
 .mv-sheen{background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.4) 50%,transparent 60%);transform:translateX(-120%)}
-html[data-mv-e4_6="C"] .mv-txcard.mv-in .mv-sheen{animation:mvSheen 1.6s .5s var(--mv-ease) both}
 @keyframes mvSheen{to{transform:translateX(120%)}}
 
 /* 4.7 ozonation: moving air */
@@ -139,24 +135,24 @@ html[data-mv-e4_6="C"] .mv-txcard.mv-in .mv-sheen{animation:mvSheen 1.6s .5s var
 
 /* ================= 5. CARDS ================= */
 html[data-mv-e5_1] .mv-c1:not(.mv-done){transition:opacity .6s var(--mv-ease),transform .6s var(--mv-ease);transition-delay:calc(var(--mv-i,0)*80ms)}
-html[data-mv-e5_1="B"] .mv-c1:not(.mv-in){opacity:0;transform:scale(.93)}
+html[data-mv-e5_1="A"] .mv-c1:not(.mv-in){opacity:0;transform:translateY(20px)}
 html[data-mv-e5_1] .mv-c1.mv-in{opacity:1;transform:none}
 
 html[data-mv-e5_2] .mv-card{transition:transform .28s var(--mv-ease),box-shadow .28s var(--mv-ease),border-color .28s,background-color .28s}
 @media(hover:hover){
+html[data-mv-e5_2="A"] .mv-card:not(.active):hover{transform:translateY(-3px)}
 }
 @media(hover:hover){
-html[data-mv-e5_2="B"] .mv-card:not(.active):hover{transform:translateY(-5px) scale(1.012)}
 }
 @media(hover:hover){
 }
 
 @media(hover:hover){
+html[data-mv-e5_3="A"] .mv-card:hover{box-shadow:0 14px 30px rgba(15,23,42,.16)}
 }
 @media(hover:hover){
 }
 @media(hover:hover){
-html[data-mv-e5_3="C"] .mv-card:hover{box-shadow:calc(var(--sx,0)*-1px) calc(12px + var(--sy,0)*-1px) 32px rgba(37,99,235,.26),0 0 0 1px rgba(37,99,235,.16)}
 }
 html[data-mv-e5_3] .mv-card{transition:transform .28s var(--mv-ease),box-shadow .2s ease-out,border-color .28s}
 
@@ -164,14 +160,13 @@ html[data-mv-e5_3] .mv-card{transition:transform .28s var(--mv-ease),box-shadow 
   background:conic-gradient(from var(--mv-a),#22c55e,#38bdf8,#2563eb,#22c55e);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 @media(hover:hover){
+html[data-mv-e5_4="A"] .mv-card:hover > .mv-bd{opacity:1}
 }
 @media(hover:hover){
-html[data-mv-e5_4="B"] .mv-card:hover > .mv-bd{opacity:1;animation:mvSpin 3s linear infinite}
 }
 @media(hover:hover){
 }
 
-html[data-mv-e5_5="A"] .mv-ic{animation:mvFloat 4.5s ease-in-out infinite;animation-delay:calc(var(--i,0)*-.7s)}
 @media(hover:hover){
 }
 @media(hover:hover){
@@ -180,7 +175,6 @@ html[data-mv-e5_5="A"] .mv-ic{animation:mvFloat 4.5s ease-in-out infinite;animat
 
 .mv-ar{display:inline-block;transition:transform .3s var(--mv-ease)}
 @media(hover:hover){
-html[data-mv-e5_6="A"] a:hover .mv-ar,html[data-mv-e5_6="A"] button:hover .mv-ar,html[data-mv-e5_6="A"] .mv-card:hover .mv-ar{transform:translateX(5px)}
 }
 @media(hover:hover){
 }
@@ -197,13 +191,12 @@ html[data-mv-e5_6="A"] a:hover .mv-ar,html[data-mv-e5_6="A"] button:hover .mv-ar
 .mv-bglint::before{content:"";position:absolute;inset:-10% -50%;background:linear-gradient(105deg,transparent 42%,rgba(255,226,160,.55) 50%,transparent 58%);mix-blend-mode:soft-light;transform:translateX(-60%);animation:mvShineSweep 9s var(--mv-ease) 1s infinite}
 .mv-bglint .mv-bd2{position:absolute;inset:0;border-radius:inherit;padding:2px;background:conic-gradient(from var(--mv-a),transparent 0 70%,rgba(255,214,140,.95) 85%,transparent);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:mvSpin 6s linear infinite}
 
+html[data-mv-e6_2="A"] .xmas-title{animation:mvGlowTxt 4s ease-in-out infinite}
 @keyframes mvGlowTxt{0%,100%{filter:drop-shadow(0 0 0 transparent)}50%{filter:drop-shadow(0 0 7px color-mix(in srgb,currentColor 60%,transparent))}}
 @keyframes mvBright{0%,100%{opacity:1}50%{opacity:.88}}
-html[data-mv-e6_2="C"] .xmas-title{background-image:linear-gradient(105deg,var(--mv-c) 0 40%,#fff 50%,var(--mv-c) 60% 100%);background-size:280% 100%;background-position:130% 0;
   -webkit-background-clip:text;background-clip:text;color:transparent!important;-webkit-text-fill-color:transparent;animation:mvGlintLoop 6s 1s var(--mv-ease) infinite,mvGlowTxt 6s infinite}
 
-html[data-mv-e6_3="C"] .mv-bseq{animation:mvRiseBlur .75s var(--mv-ease) both;animation-delay:calc(var(--i)*120ms)}
-html[data-mv-e6_3="C"] .mv-bphoto{animation:mvPhotoSettle 1.4s var(--mv-ease) both}
+html[data-mv-e6_3="A"] .mv-bseq{animation:mvFade .55s var(--mv-ease) both;animation-delay:calc(var(--i)*90ms)}
 @keyframes mvPhotoSettle{from{transform:scale(1.08);filter:brightness(1.08)}to{transform:none;filter:none}}
 
 html[data-mv-e6_4="A"] .mv-cta{animation:mvRing 3.5s ease-out infinite;--mv-ring:rgba(23,107,63,.45)}
@@ -222,7 +215,7 @@ html[data-mv-e6_4="A"] .mv-cta{animation-name:mvRingBtn}
 
 /* ================= 7. POZNAJ NAS ================= */
 html[data-mv-e7_1] .mv-pn{transition:opacity var(--mv-base) var(--mv-ease),transform var(--mv-base) var(--mv-ease),clip-path .8s var(--mv-ease);transition-delay:calc(var(--mv-i,0)*80ms)}
-html[data-mv-e7_1="B"] .mv-pn:not(.mv-in){opacity:0;transform:translateY(26px)}
+html[data-mv-e7_1="A"] .mv-pn:not(.mv-in){opacity:0}
 html[data-mv-e7_1] .mv-pn.mv-in{opacity:1;transform:none;clip-path:inset(-10px -10px -10px -10px)}
 
 .mv-tl{position:absolute;left:-16px;top:0;width:3px;height:100%;border-radius:3px;background:rgba(148,163,184,.25);pointer-events:none}
@@ -234,28 +227,26 @@ html[data-mv-e7_1] .mv-pn.mv-in{opacity:1;transform:none;clip-path:inset(-10px -
 
 html[data-mv-e7_3] .pn-gal.is-reveal li.mv-gal{opacity:1;transform:none;transition:none}
 html[data-mv-e7_3] .mv-gal:not(.mv-in){opacity:0}
-html[data-mv-e7_3="C"] .mv-gal.mv-in{animation:mvRiseBlur .75s var(--mv-ease) both;animation-delay:calc(var(--mv-i,0)*90ms)}
+html[data-mv-e7_3="A"] .mv-gal.mv-in{animation:mvFade .55s var(--mv-ease) both;animation-delay:calc(var(--mv-i,0)*70ms)}
 @keyframes mvScaleIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
 
+html[data-mv-e7_4="A"] .pn-gal a img,html[data-mv-e7_4="A"] .pn-result-card img,html[data-mv-e7_4="A"] .pn-work-card img{transition:transform .9s var(--mv-ease)}
 @media(hover:hover){
+html[data-mv-e7_4="A"] .pn-gal a:hover img{transform:scale(1.06)}
 }
 @media(hover:hover){
 }
-html[data-mv-e7_4="C"] .pn-gal a img{transition:transform .8s var(--mv-ease)}
 @media(hover:hover){
-html[data-mv-e7_4="C"] .pn-gal a:hover img{transform:scale(1.07)}
 }
-html[data-mv-e7_4="C"] .pn-gal a::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.3) 50%,transparent 65%);transform:translateX(-120%);pointer-events:none}
 @media(hover:hover){
-html[data-mv-e7_4="C"] .pn-gal a:hover::after{transform:translateX(120%);transition:transform .9s var(--mv-ease)}
 }
 
-html[data-mv-e7_5="B"] .pn-lb:not([hidden]){animation:mvFade .3s ease both}
 @keyframes mvLbBlur{from{opacity:0;backdrop-filter:blur(0)}to{opacity:1;backdrop-filter:blur(14px)}}
 @keyframes mvSpringIn{from{opacity:0;transform:scale(.88) translateY(18px)}to{opacity:1;transform:none}}
 
-html[data-mv-e7_6="B"] .pn-why-card{transition:transform .5s var(--mv-ease),box-shadow .5s,border-color .5s}
-html[data-mv-e7_6="B"] .pn-why-card.mv-hot{transform:translateY(-5px);border-color:#22c55e;box-shadow:0 14px 30px rgba(34,197,94,.2)}
+html[data-mv-e7_6="A"] .pn-why-card.mv-in{animation:mvRise .6s var(--mv-ease) both;animation-delay:calc(var(--mv-i,0)*90ms)}
+html[data-mv-e7_6="A"] .pn-why-card:not(.mv-in){opacity:0}
+html[data-mv-e7_6="A"] .pn-why-card.mv-in .pn-why-icon{animation:mvPop .5s var(--mv-spring) both;animation-delay:calc(var(--mv-i,0)*90ms + .3s)}
 @media(hover:hover){
 }
 
@@ -274,23 +265,21 @@ html[data-mv-e9_2="B"][data-mv-live] li.selected{animation:mvSelSweep .6s var(--
 @keyframes mvSelSweep{0%{background-image:linear-gradient(100deg,transparent,rgba(34,197,94,.28),transparent);background-size:250% 100%;background-position:130% 0}100%{background-image:linear-gradient(100deg,transparent,rgba(34,197,94,.28),transparent);background-size:250% 100%;background-position:-30% 0}}
 @keyframes mvSelBounce{0%{transform:scale(.96)}60%{transform:scale(1.03)}100%{transform:scale(1)}}
 
-html[data-mv-e9_3="A"][data-mv-live] .add-col.open .add-col-body,html[data-mv-e9_3="A"][data-mv-live] .ac-row.active .ac-body,html[data-mv-e9_3="A"][data-mv-live] .tab-content.active{animation:mvFade .35s var(--mv-ease)}
 @keyframes mvSlideDown{from{opacity:0;translate:0 -10px}to{opacity:1;translate:none}}
 @keyframes mvClipDown{from{clip-path:inset(0 0 100% 0);opacity:.2}to{clip-path:inset(0 0 -20px 0);opacity:1}}
 
-html[data-mv-e9_4="B"][data-mv-live] .ac-row.active .ac-radio,html[data-mv-e9_4="B"][data-mv-live] .calc-row.active .calc-radio,html[data-mv-e9_4="B"][data-mv-live] .tab.active,html[data-mv-e9_4="B"][data-mv-live] .freq-tab.active{animation:mvPop .42s var(--mv-spring)}
+html[data-mv-e9_4="A"][data-mv-live] .ac-row.active,html[data-mv-e9_4="A"][data-mv-live] .calc-row.active,html[data-mv-e9_4="A"][data-mv-live] .pk-lvl.active{animation:mvRing .6s ease-out}
 @keyframes mvSweepBg{from{background-position:130% 0}to{background-position:-30% 0}}
 
 html[data-mv-e9_5="A"] input,html[data-mv-e9_5="A"] select,html[data-mv-e9_5="A"] textarea{transition:box-shadow .25s,border-color .25s}
 html[data-mv-e9_5="A"] input:focus,html[data-mv-e9_5="A"] select:focus,html[data-mv-e9_5="A"] textarea:focus{box-shadow:0 0 0 4px rgba(37,99,235,.18)!important}
 @keyframes mvFocusPulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.55)}100%{box-shadow:0 0 0 12px rgba(34,197,94,0)}}
 
-html[data-mv-e9_6="B"][data-mv-live] .ac-result.err,html[data-mv-e9_6="B"][data-mv-live] .calc-result.err,html[data-mv-e9_6="B"][data-mv-live] #bk-formError,html[data-mv-e9_6="B"][data-mv-live] #toast.show{animation:mvSlideDown .38s var(--mv-ease) both}
+html[data-mv-e9_6="A"][data-mv-live] .ac-result.err,html[data-mv-e9_6="A"][data-mv-live] .calc-result.err,html[data-mv-e9_6="A"][data-mv-live] #bk-formError,html[data-mv-e9_6="A"][data-mv-live] #toast.show{animation:mvFade .3s ease both}
 @keyframes mvShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-5px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
 
 /* ================= 10. NAVIGATION ================= */
-html[data-mv-e10_1="B"] #hn.open{transform-origin:top center;animation:mvSheetIn .38s var(--mv-ease)}
-html[data-mv-e10_1="B"] #hn.open .hdr-nav-grid a{animation:mvRise .42s var(--mv-ease) both;animation-delay:calc(var(--i,0)*35ms + .08s)}
+html[data-mv-e10_1="A"] #hn.open{animation:mvSlideDown .28s var(--mv-ease)}
 @keyframes mvSheetIn{from{opacity:0;transform:translateY(-8px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes mvSheetSpring{from{opacity:0;transform:translateY(-14px) scale(.94)}to{opacity:1;transform:none}}
 
@@ -309,11 +298,9 @@ html[data-mv-e10_3="C"] .hdr-nav > a:not(.nav-new):hover{background-size:calc(10
 }
 html[data-mv-e10_3="C"] .hdr-nav > a.active:not(.nav-new){background-size:calc(100% - 12px) 3px;box-shadow:0 6px 14px -8px rgba(37,99,235,.6)}
 
-html[data-mv-e10_4] .hdr-nav > a{transition:transform .25s var(--mv-ease),box-shadow .25s,color .2s,background-color .2s,border-color .2s}
 @media(hover:hover){
 }
 @media(hover:hover){
-html[data-mv-e10_4="B"] .hdr-nav > a:hover{transform:translateY(-1px) scale(1.04);box-shadow:0 6px 14px rgba(15,23,42,.12)}
 }
 @media(hover:hover){
 }
@@ -333,10 +320,6 @@ html[data-mv-e8_3="A"] .ba-slider{touch-action:pan-y pinch-zoom}
 /* 9.1-E (built for the site): new price at once + brand glow (same glow as 9.1-C) */
 html[data-mv-e9_1="E"] .mv-tot.mv-bump{animation:mvFlash .8s ease-out}
 /* lightweight MOBILE versions: 3.3 / 6.2 glint runs only while the sweep is on screen; 6.1 border + 6.4 ring use transform/opacity */
-html[data-mv-e3_3="B"] .mv-glint.mv-glint-d{animation:none}
-html[data-mv-e3_3="B"] .mv-glint.mv-glint-d.mv-run{animation:mvGlint1 1.54s var(--mv-ease) both}
-html[data-mv-e6_2="C"] .xmas-title.mv-lab-d{animation:mvGlowTxt 6s infinite}
-html[data-mv-e6_2="C"] .xmas-title.mv-lab-d.mv-run{animation:mvGlint1 1.32s var(--mv-ease) both,mvGlowTxt 6s infinite}
 html[data-mv-e6_4="A"] .mv-cta.mv-cta-d{animation:none}
 .mv-ring{position:absolute;pointer-events:none;background:rgba(23,107,63,.5);opacity:0;animation:mvRingGrow 3.5s ease-out infinite}
 @keyframes mvRingGrow{0%{opacity:.5;transform:scale(1,1)}70%,100%{opacity:0;transform:scale(var(--sx,1.1),var(--sy,1.5))}}
