@@ -195,7 +195,7 @@
   .hdr-nav-grid a{
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
     background:#fff;border:1px solid var(--brd);border-radius:14px;
-    padding:10px 4px;box-shadow:0 2px 8px rgba(15,23,42,.05);
+    padding:10px 2px;box-shadow:0 2px 8px rgba(15,23,42,.05);
     text-decoration:none;text-align:center;
     min-height:88px;min-width:0;overflow:hidden;
   }
@@ -206,10 +206,18 @@
   }
   .hng-icon svg{width:18px;height:18px;color:var(--blue2,#2563eb)}
   .hng-label{
-    font-size:10.5px;line-height:1.25;font-weight:700;color:var(--text3);
+    font-size:10px;line-height:1.25;font-weight:700;color:var(--text3);
     display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
-    width:100%;overflow-wrap:break-word;word-break:break-word;
+    width:100%;overflow-wrap:normal;word-break:normal;hyphens:none;
     white-space:normal!important;
+  }
+  /* Narrow phones: slightly tighter grid + label so the longest single word
+     (e.g. "wyprowadzce") fits on its own line instead of breaking mid-word. */
+  @media(max-width:430px){ .hng-label{font-size:9.5px} }
+  @media(max-width:380px){
+    .hdr-nav-grid{gap:4px;padding:4px 4px 18px}
+    .hdr-nav-grid a{padding:10px 1px}
+    .hng-label{font-size:9px}
   }
 
   .hdr-nav.open .hdr-nav-call{
