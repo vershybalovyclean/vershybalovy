@@ -24,6 +24,12 @@
   // safe to embed client-side, it's the public half by design (RLS + narrow RPC grants gate it).
   var BK_SUPABASE_URL = "https://qwwerfvyscrzwvadgudn.supabase.co";
   var BK_SUPABASE_ANON_KEY = "sb_publishable_DoLfCe_aAMX1mqG1eE7w9A_R06qfDXp";
+  // Preview build of a cw-sync/* branch on Vercel (…-git-cw-sync-….vercel.app, password-protected) uses the TEST database,
+  // so test bookings never reach production. Every other host, vershclean.pl included, stays on production.
+  if(/^[a-z0-9-]*-git-cw-sync-[a-z0-9-]*\.vercel\.app$/.test(location.hostname)){
+    BK_SUPABASE_URL = "https://uzrhvyglodvssfzhwkpu.supabase.co";
+    BK_SUPABASE_ANON_KEY = "sb_publishable_zcD3lRb7yHl57VGlP3hZaQ_1QRISOU0";
+  }
   var bk_viewYear, bk_viewMonth;
   var bk_blockedDates = {}; // isoDate -> true, from cabinet's Календарь → заблокированные даты
 
@@ -59,12 +65,13 @@
     })
     .catch(function(){});
 
-  // Crew capacity (Owner Admin: Vershy orders + accepted Clean Whale orders, 30 min travel, number of crews).
-  // public_slot_availability returns only date / slot / free — no personal data. Fails open: if the RPC is
-  // missing or the request fails, slots behave exactly as before (the server re-checks on submit anyway).
-  var bk_busySlots = {}; // 'YYYY-MM-DD|HH:MM' -> true when every crew is busy
-  // What the new order is, for its duration by the approved norms (service, area; services done one after another add up,
-  // add-ons are part of the package). Same shape is built server-side in api/submit.js (jobFromBody).
+  // Free time (Owner Admin: Vershy orders + accepted Clean Whale orders, 30 min travel, number of crews, blocked days).
+  // public_site_availability decides on the server: only today and the next two days (Europe/Warsaw), no slot sooner
+  // than 120 min, Sunday closed. It returns only day / time / free — no source, order numbers, amounts or personal data.
+  // Fails CLOSED: until the answer arrives, or if the check fails, no time can be picked (a notice explains it).
+  var bk_freeSlots = {};        // 'YYYY-MM-DD|HH:MM' -> true when the slot can be booked
+  var bk_capState = 'loading';  // 'loading' | 'ok' | 'error'
+  var bk_needsAgreement = false; // the order has no duration norm → time agreed individually
   var BK_BRACKET_M2 = [30, 45, 60, 75, 90];
   function bk_jobFromOrder(d){
     d = d || {};
@@ -82,29 +89,68 @@
     return { lines: lines };
   }
   var bk_capacityKey = null;
+  var bk_capRetry = null;
   function bk_loadCapacity(){
     var job = bk_jobFromOrder(window.bk_orderData);
     var key = JSON.stringify(job);
     if(key === bk_capacityKey) return;
     bk_capacityKey = key;
-    var from = bk_warsawNow().iso;
-    var to = new Date(Date.parse(from + 'T12:00:00Z') + 92 * 86400000).toISOString().slice(0, 10);
-    fetch(BK_SUPABASE_URL + '/rest/v1/rpc/public_slot_availability', {
+    bk_capState = 'loading';
+    if(bk_capRetry){ clearTimeout(bk_capRetry); bk_capRetry = null; }
+    bk_capRefresh();
+    fetch(BK_SUPABASE_URL + '/rest/v1/rpc/public_site_availability', {
       method: 'POST',
       headers: { 'Content-Type':'application/json', 'apikey': BK_SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + BK_SUPABASE_ANON_KEY },
-      body: JSON.stringify({ p_from: from, p_to: to, p_slot_starts: BK_SLOTS.map(function(s){ return s.start; }), p_job: job })
+      body: JSON.stringify({ p_slot_starts: BK_SLOTS.map(function(s){ return s.start; }), p_job: job })
     })
-      .then(function(r){ return r.ok ? r.json() : []; })
-      .then(function(rows){
+      .then(function(r){ if(!r.ok) throw new Error('availability ' + r.status); return r.json(); })
+      .then(function(res){
         if(key !== bk_capacityKey) return; // a newer order replaced this one while the request was in flight
-        var busy = {};
-        (rows || []).forEach(function(row){ if(row && row.free === false) busy[row.day + '|' + row.slot_start] = true; });
-        bk_busySlots = busy;
-        if(bk_selectedDate && bk_selectedSlot && !bk_selectedSlotStillValid()) bk_selectedSlot = null;
-        if(typeof bk_renderCal === 'function') bk_renderCal();
-        if(bk_selectedDate && typeof bk_renderSlots === 'function') bk_renderSlots();
+        if(!res || !Array.isArray(res.slots)) throw new Error('availability format');
+        var free = {};
+        res.slots.forEach(function(row){ if(row && row.f === true) free[row.d + '|' + row.s] = true; });
+        bk_freeSlots = free;
+        bk_needsAgreement = !!res.needs_agreement;
+        bk_capState = 'ok';
+        bk_capRefresh();
       })
-      .catch(function(){ if(key === bk_capacityKey) bk_capacityKey = null; });
+      .catch(function(){
+        if(key !== bk_capacityKey) return;
+        bk_freeSlots = {};
+        bk_capState = 'error';
+        bk_capRefresh();
+        // Asked again in 30 s, or at once when the order changes (another service / area = another key).
+        bk_capRetry = setTimeout(function(){ bk_capRetry = null; bk_capacityKey = null; bk_loadCapacity(); }, 30000);
+      });
+  }
+  function bk_capRefresh(){
+    if(bk_capState !== 'loading' && bk_selectedDate && bk_selectedSlot && !bk_selectedSlotStillValid()) bk_selectedSlot = null;
+    if(typeof bk_renderCal === 'function' && document.getElementById('bk-calDays')) bk_renderCal();
+    if(typeof bk_renderSlots === 'function' && document.getElementById('bk-slotsContainer')) bk_renderSlots();
+  }
+  // Notice under the time buttons: checking / check failed / duration agreed individually / no free time in the next 3 days.
+  function bk_renderCapNote(){
+    var box = document.getElementById('bk-slotsContainer');
+    if(!box || !box.parentNode) return;
+    var el = document.getElementById('bk-cap-note');
+    if(!el){
+      el = document.createElement('p');
+      el.id = 'bk-cap-note';
+      el.setAttribute('aria-live', 'polite');
+      el.style.cssText = 'margin:8px 0 0;font-size:12px;line-height:1.45;color:#64748b';
+      box.parentNode.insertBefore(el, box.nextSibling);
+    }
+    var lines = [];
+    if(bk_capState === 'loading') lines.push(bk_t('capLoading'));
+    else if(bk_capState === 'error') lines.push(bk_t('capError'));
+    else {
+      var anyFree = false;
+      for(var k in bk_freeSlots){ if(bk_freeSlots[k]){ anyFree = true; break; } }
+      lines.push(anyFree ? bk_t('capWindow') : bk_t('capNone'));
+      if(bk_needsAgreement && window.bk_orderData) lines.push(bk_t('capAgreement'));
+    }
+    el.style.color = bk_capState === 'error' ? '#b91c1c' : '#64748b';
+    el.textContent = lines.join(' ');
   }
 
   /* ─── TRANSLATIONS ─────────────────────────────────── */
@@ -145,6 +191,7 @@
       slotNight:'po 21:00',
       slotExpired:'Wybrana godzina jest już niedostępna (rezerwacja min. 2 godziny wcześniej). Wybierz inny termin.',
       slotTaken:'Ten termin został właśnie zajęty. Wybierz inną godzinę lub dzień.',
+      capLoading:'Sprawdzamy wolne terminy…',capError:'Nie udało się sprawdzić wolnych terminów. Spróbuj ponownie za chwilę lub zadzwoń do nas.',capWindow:'Rezerwacja online: dziś i 2 kolejne dni.',capNone:'Brak wolnych terminów online w najbliższych 3 dniach — zadzwoń lub napisz do nas.',capAgreement:'Czas trwania tej usługi ustalamy indywidualnie — potwierdzimy termin po kontakcie.',
       errName:'Podaj imię i nazwisko (min. 2 znaki).',
       errPhone:'Podaj poprawny numer telefonu, np. +48 600 123 456 lub 600 123 456.',
       errEmail:'Podaj poprawny adres e-mail (np. anna@example.com) lub zostaw pole puste.',
@@ -203,6 +250,7 @@
       slotNight:'після 21:00',
       slotExpired:'Обраний час уже недоступний (бронювання мін. за 2 години). Оберіть інший час.',
       slotTaken:'Цей час щойно зайняли. Оберіть іншу годину або день.',
+      capLoading:'Перевіряємо вільний час…',capError:'Не вдалося перевірити вільний час. Спробуйте ще раз за хвилину або зателефонуйте нам.',capWindow:'Онлайн-бронювання: сьогодні та 2 наступні дні.',capNone:'Немає вільного часу онлайн на найближчі 3 дні — зателефонуйте або напишіть нам.',capAgreement:'Тривалість цієї послуги узгоджуємо індивідуально — підтвердимо час після контакту.',
       errName:'Вкажіть ім\'я та прізвище (мін. 2 символи).',
       errPhone:'Вкажіть коректний номер телефону, напр. +48 600 123 456 або 600 123 456.',
       errEmail:'Вкажіть коректну адресу e-mail (напр. anna@example.com) або залиште поле порожнім.',
@@ -261,6 +309,7 @@
       slotNight:'после 21:00',
       slotExpired:'Выбранное время уже недоступно (бронирование мин. за 2 часа). Выберите другое время.',
       slotTaken:'Это время только что заняли. Выберите другой час или день.',
+      capLoading:'Проверяем свободное время…',capError:'Не удалось проверить свободное время. Попробуйте ещё раз через минуту или позвоните нам.',capWindow:'Онлайн-запись: сегодня и 2 следующих дня.',capNone:'Нет свободного времени онлайн на ближайшие 3 дня — позвоните или напишите нам.',capAgreement:'Продолжительность этой услуги согласуем индивидуально — подтвердим время после связи.',
       errName:'Укажите имя и фамилию (мин. 2 символа).',
       errPhone:'Укажите корректный номер телефона, напр. +48 600 123 456 или 600 123 456.',
       errEmail:'Укажите корректный адрес e-mail (напр. anna@example.com) или оставьте поле пустым.',
@@ -319,6 +368,7 @@
       slotNight:'after 21:00',
       slotExpired:'The selected time is no longer available (bookings at least 2 hours ahead). Please choose another time.',
       slotTaken:'This time has just been booked. Please choose another time or day.',
+      capLoading:'Checking available times…',capError:'We could not check available times. Please try again in a moment or call us.',capWindow:'Online booking: today and the next 2 days.',capNone:'No free times online in the next 3 days — please call or message us.',capAgreement:'The duration of this service is agreed individually — we will confirm the time after contacting you.',
       errName:'Enter your full name (at least 2 characters).',
       errPhone:'Enter a valid phone number, e.g. +48 600 123 456 or 600 123 456.',
       errEmail:'Enter a valid e-mail address (e.g. anna@example.com) or leave it empty.',
@@ -406,7 +456,8 @@
   }
   function bk_slotAvailable(isoDate, slot){
     if(!isoDate || !slot) return true;
-    if(bk_busySlots[isoDate + '|' + slot.start]) return false;
+    // Only what the server confirmed as free (window of 3 days, crews, travel, blocked days). Nothing while it is checking or failed.
+    if(bk_capState !== 'ok' || !bk_freeSlots[isoDate + '|' + slot.start]) return false;
     var now = bk_warsawNow();
     if(isoDate < now.iso) return false;
     if(isoDate > now.iso) return true;
@@ -637,6 +688,7 @@
         +surchargeHtml
         +'</button>';
     }).join('');
+    bk_renderCapNote();
   }
 
   window.bk_pickSlot = function(id){
@@ -1280,9 +1332,9 @@
       // and mark the field. Anything else (network, 5xx) keeps the generic message.
       var code = err && err.code;
       var fieldByCode = {invalid_name:'bk-name', invalid_phone:'bk-phone', invalid_email:'bk-email', invalid_postal:'bk-postal'};
-      var keyByCode = {invalid_name:'errName', invalid_phone:'errPhone', invalid_email:'errEmail', invalid_postal:'errPostal', too_long:'errTooLong', slot_taken:'slotTaken'};
+      var keyByCode = {invalid_name:'errName', invalid_phone:'errPhone', invalid_email:'errEmail', invalid_postal:'errPostal', too_long:'errTooLong', slot_taken:'slotTaken', availability_unavailable:'capError'};
       // 409 slot_taken: every crew is busy at that time (checked on the server) — refresh the calendar so the slot shows as taken.
-      if(code === 'slot_taken'){ bk_capacityKey = null; bk_loadCapacity(); var slotsBox = document.getElementById('bk-slotsContainer'); if(slotsBox) slotsBox.classList.add('bk-invalid'); }
+      if(code === 'slot_taken' || code === 'availability_unavailable'){ bk_capacityKey = null; bk_loadCapacity(); var slotsBox = document.getElementById('bk-slotsContainer'); if(slotsBox) slotsBox.classList.add('bk-invalid'); }
       errEl.style.whiteSpace = 'pre-line';
       // Validation problem -> its own message. Anything else (network, database down):
       // say plainly that the order was NOT accepted, then the generic "try again / call".

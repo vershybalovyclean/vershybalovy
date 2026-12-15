@@ -3,6 +3,15 @@ import { checkWindowPricing, catalogKey, isWindowAddonKey, isBalustradeExtraKey 
 import { checkPricing, CATALOG_SLUGS } from "./_pricing.js";
 import { evaluateHalloweenGifts, isVerifiedHalloweenGift } from "./_halloween.js";
 
+// Preview build of a cw-sync/* branch (Vercel preview, password-protected by middleware.js) works with the TEST database
+// and sends NO notifications (e-mail, Google Sheets, Telegram, push), so test bookings never reach production or the team.
+// Production (VERCEL_ENV=production) and every other branch are unchanged.
+const SITE_TEST = process.env.VERCEL_ENV === "preview" && /^cw-sync\//.test(process.env.VERCEL_GIT_COMMIT_REF || "");
+if (SITE_TEST) {
+  process.env.supabase_url = "https://uzrhvyglodvssfzhwkpu.supabase.co";
+  process.env.Supabase_anon_key = "sb_publishable_zcD3lRb7yHl57VGlP3hZaQ_1QRISOU0";
+}
+
 // ── Outbound calls with a hard timeout ───────────────────────────────────────────────
 // A hung downstream service (Supabase, Resend, the Sheets webhook, Telegram relay) must
 // not hold the function until the platform kills it — that is exactly how a booking can
@@ -15,7 +24,7 @@ const TIMEOUT_DEFAULT_MS = 4000;
 function fetchT(url, opts, ms) {
   const o = Object.assign({}, opts || {});
   if (!o.signal && typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-    const isLookup = /\/rest\/v1\/(rpc\/resolve_|rpc\/get_public_|rpc\/public_slot_|rpc\/validate_|services\?|properties\?)|\/auth\/v1\/user/.test(String(url));
+    const isLookup = /\/rest\/v1\/(rpc\/resolve_|rpc\/get_public_|rpc\/public_slot_|rpc\/public_site_|rpc\/validate_|services\?|properties\?)|\/auth\/v1\/user/.test(String(url));
     o.signal = AbortSignal.timeout(ms || (isLookup ? TIMEOUT_LOOKUP_MS : TIMEOUT_DEFAULT_MS));
   }
   return globalThis.fetch(url, o);
@@ -156,8 +165,6 @@ function validateSubmission(body) {
   return null;
 }
 
-// Crew capacity check (public_slot_free RPC in Owner Admin's Supabase). true = free, or the check could not run
-// (missing RPC, timeout) — a technical problem must never block a real booking; the calendar shows the same data.
 // The order's services for its duration by the approved norms — same shape as bk_jobFromOrder in assets/js/booking.js.
 const BRACKET_M2 = [30, 45, 60, 75, 90];
 function jobFromBody(b) {
@@ -178,26 +185,34 @@ function jobFromBody(b) {
   return { lines };
 }
 
-async function isSlotFree(date, time, job) {
+// Free-time check right before the order is created (public_site_slot_check RPC in Owner Admin's Supabase): today and the
+// next two days only, no slot sooner than 120 min, Sunday and blocked days closed, Vershy + accepted Clean Whale orders,
+// 30 min travel, number of crews. Returns {free, needsAgreement}, or null when the check could not run — the booking is then
+// NOT accepted (503 availability_unavailable): an unknown state is never treated as free.
+async function siteSlotCheck(date, time, job) {
   const SUPABASE_URL = process.env.supabase_url;
   const SUPABASE_ANON_KEY = process.env.Supabase_anon_key;
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return true;
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return null;
   try {
-    const r = await fetchT(SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/public_slot_free", {
+    const r = await fetchT(SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/public_site_slot_check", {
       method: "POST",
       headers: { "Content-Type": "application/json", "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY },
       body: JSON.stringify({ p_date: date, p_time: String(time).slice(0, 5), p_job: job || null })
-    });
-    if (!r.ok) return true;
-    return (await r.json()) !== false;
+    }, TIMEOUT_DEFAULT_MS);
+    if (!r.ok) { console.error("public_site_slot_check failed", r.status, (await r.text().catch(() => "")).slice(0, 200)); return null; }
+    const out = await r.json();
+    if (!out || typeof out.free !== "boolean") return null;
+    return { free: out.free, needsAgreement: out.needs_agreement === true };
   } catch (e) {
-    return true;
+    console.error("public_site_slot_check threw", e && e.message);
+    return null;
   }
 }
 
 // From defaults to Resend's sandbox sender exactly as before; set the optional
 // `resend_from` env var (an address on a Resend-verified domain) to change it.
 async function sendEmail(text, name, replyTo, subjectPrefix) {
+  if (SITE_TEST) return true; // preview on TEST: nothing is sent
   const RESEND_API_KEY = process.env.Resend_api_key;
   const TO_EMAIL = process.env.to_email;
   if (!RESEND_API_KEY || !TO_EMAIL) return false;
@@ -363,6 +378,7 @@ async function handlePartnerSignup(req, res, body) {
 // uses — no new topic, no fake request row, no fake id. sendTelegram() itself
 // and TELEGRAM_CHAT_ID are retired below now that nothing calls them.
 async function notifySiteEvent(eventBody) {
+  if (SITE_TEST) return true; // preview on TEST: nothing is sent
   const SUPABASE_URL = process.env.supabase_url;
   if (!SUPABASE_URL) return false;
   try {
@@ -385,6 +401,7 @@ async function notifySiteEvent(eventBody) {
 // (см. insertSupabaseRequest/handler) — иначе функция просто не найдёт
 // строку и молча ничего не пошлёт.
 async function notifyOwnerEvent(requestId) {
+  if (SITE_TEST) return true; // preview on TEST: nothing is sent
   const SUPABASE_URL = process.env.supabase_url;
   if (!SUPABASE_URL || !requestId) return false;
   try {
@@ -422,6 +439,7 @@ async function notifyOwnerEvent(requestId) {
 // enough to pass that gate — send-push resolves the real recipient from the
 // {event, id} row itself, not from whoever's key was on the request.
 async function notifyPushOwner(requestId) {
+  if (SITE_TEST) return true; // preview on TEST: nothing is sent
   const SUPABASE_URL = process.env.supabase_url;
   const SUPABASE_ANON_KEY = process.env.Supabase_anon_key;
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !requestId) return false;
@@ -442,6 +460,7 @@ async function notifyPushOwner(requestId) {
 }
 
 async function logToSheet(data) {
+  if (SITE_TEST) return true; // preview on TEST: nothing is sent
   const URL = process.env.GOOGLE_SHEETS_WEBHOOK_URL;
   if (!URL) return false;
   try {
@@ -904,6 +923,7 @@ async function insertSupabaseRequest(data) {
     // 409 / any other error text is never retried here and goes through the normal handling below (no second write, nothing masked).
     if (!r.ok && !seriesBody && rowBody.internal_notes && (r.status === 400 || r.status === 401 || r.status === 403)) {
       const noteErr = await r.text().catch(() => "");
+      if (/slot_taken/.test(noteErr)) return "slot_taken"; // DB guard: the last free crew was just taken by another booking
       if (/internal_notes/i.test(noteErr)) {
         console.error("insert refused with internal_notes, retrying without it", r.status, noteErr.slice(0, 200));
         delete rowBody.internal_notes;
@@ -925,6 +945,7 @@ async function insertSupabaseRequest(data) {
       if (r.status === 409 && /requests_pkey/.test(errText) && (!/Key \(id\)/.test(errText) || errText.indexOf(String(data.id)) !== -1)) {
         return "duplicate";
       }
+      if (/slot_taken/.test(errText)) return "slot_taken"; // DB guard: the last free crew was just taken by another booking
       console.error("insertSupabaseRequest failed", r.status, errText);
       return false;
     }
@@ -1013,8 +1034,9 @@ function turnkeyLevelNote(data) {
 
 // internal_notes written by the website: the turnkey soiling level and/or the "price not verified" mark.
 const PRICE_UNVERIFIED_NOTE_PL = "⚠ Цена не проверена по каталогу / Cena nie została zweryfikowana z cennikiem — проверьте перед подтверждением.";
+const NO_NORM_NOTE = "⏱ Нет норматива продолжительности / Brak normy czasu — длительность и время согласовать с клиентом индивидуально.";
 function staffNote(data) {
-  const parts = [turnkeyLevelNote(data).internal_notes, data.priceUnverified ? PRICE_UNVERIFIED_NOTE_PL : null].filter(Boolean);
+  const parts = [turnkeyLevelNote(data).internal_notes, data.priceUnverified ? PRICE_UNVERIFIED_NOTE_PL : null, data.needsAgreement ? NO_NORM_NOTE : null].filter(Boolean);
   return parts.length ? { internal_notes: parts.join("\n") } : {};
 }
 
@@ -1083,11 +1105,15 @@ export default async function handler(req, res) {
   // the tariff for that date is never saved silently and never replaced behind the client's back: nothing is created, the
   // recalculated lines go back (409 price_changed) and the browser asks the client to confirm the new price, then resends.
   let priceUnverified = null; // reasons, when the price of a booking could not be fully checked
+  let needsAgreement = false; // the order has no duration norm → time and duration agreed individually (note for the team)
   if (scheduledDate) {
-    // Crew capacity (Vershy orders + accepted Clean Whale orders, 30 min travel, number of crews from Owner Admin):
-    // a slot where every crew is busy is refused before anything is created. Fails open if the check is unavailable.
-    if (scheduledTime && !(await isSlotFree(scheduledDate, scheduledTime, jobFromBody(req.body)))) {
-      return res.status(409).json({ success: false, code: "slot_taken", error: "Ten termin jest już zajęty" });
+    // Free time (siteSlotCheck above): a taken / out-of-window slot is refused before anything is created; if the check
+    // cannot run, the booking is refused too (the page asks to try again or call) — never accepted on an unknown state.
+    if (scheduledTime) {
+      const slot = await siteSlotCheck(scheduledDate, scheduledTime, jobFromBody(req.body));
+      if (!slot) return res.status(503).json({ success: false, code: "availability_unavailable", error: "Nie udało się sprawdzić wolnych terminów" });
+      if (!slot.free) return res.status(409).json({ success: false, code: "slot_taken", error: "Ten termin jest już zajęty" });
+      needsAgreement = slot.needsAgreement;
     }
     const winCheck = checkWindowPricing(req.body);
     if (winCheck && !winCheck.ok) {
@@ -1185,7 +1211,12 @@ export default async function handler(req, res) {
   let inserted = null; // true | "partial" | "duplicate" | false (hasBooking only)
   const seriesOut = {}; // filled by insertSupabaseRequest when a monthly series was created
   if (hasBooking) {
-    inserted = await insertSupabaseRequest({ priceUnverified: !!priceUnverified, regularPlan, seriesOut, name, phone, service, comment, clientNote, partnerCode, promoCode, serviceSlug, email, address, scheduledDate, scheduledTime, price, clientToken, propertyId, clientLanguage, addons, areaM2, cleaningLevel, freqTimes, serviceLines, paymentMethod, invoiceRequested, marketingPhotoConsent, promoDiscountAmount, gclid, gbraid, wbraid, utm_source, utm_medium, utm_campaign, utm_term, utm_content, landing_page, first_visit_at, id: requestId });
+    inserted = await insertSupabaseRequest({ priceUnverified: !!priceUnverified, needsAgreement, regularPlan, seriesOut, name, phone, service, comment, clientNote, partnerCode, promoCode, serviceSlug, email, address, scheduledDate, scheduledTime, price, clientToken, propertyId, clientLanguage, addons, areaM2, cleaningLevel, freqTimes, serviceLines, paymentMethod, invoiceRequested, marketingPhotoConsent, promoDiscountAmount, gclid, gbraid, wbraid, utm_source, utm_medium, utm_campaign, utm_term, utm_content, landing_page, first_visit_at, id: requestId });
+  }
+
+  // The database guard refused the slot (another booking took the last free crew a moment earlier): nothing was saved.
+  if (inserted === "slot_taken") {
+    return res.status(409).json({ success: false, code: "slot_taken", error: "Ten termin jest już zajęty" });
   }
 
   // Confirmed duplicate = this exact order is already saved. The client gets success and
@@ -1221,6 +1252,7 @@ export default async function handler(req, res) {
     mailText = "UWAGA: rezerwacja zapisana, ale jej pozycje (usługi/dodatki) nie zostały w pełni zapisane w systemie — uzupełnij ręcznie wg treści poniżej.\n\n" + text;
   }
 
+  if (needsAgreement) mailText = NO_NORM_NOTE + "\n\n" + mailText;
   if (priceUnverified) {
     mailText = "⚠ CENA NIE ZOSTAŁA ZWERYFIKOWANA z cennikiem (" + priceUnverified.join(", ").slice(0, 200) + ") — sprawdź przed potwierdzeniem.\n\n" + mailText;
   }
