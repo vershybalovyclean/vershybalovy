@@ -158,7 +158,27 @@ function validateSubmission(body) {
 
 // Crew capacity check (public_slot_free RPC in Owner Admin's Supabase). true = free, or the check could not run
 // (missing RPC, timeout) — a technical problem must never block a real booking; the calendar shows the same data.
-async function isSlotFree(date, time) {
+// The order's services for its duration by the approved norms — same shape as bk_jobFromOrder in assets/js/booking.js.
+const BRACKET_M2 = [30, 45, 60, 75, 90];
+function jobFromBody(b) {
+  b = b || {};
+  const lines = [];
+  const areaText = String(b.areaRange || b.area || "").slice(0, 200);
+  const num = (v) => (typeof v === "number" && v > 0 && v < 100000 ? v : null);
+  if (Array.isArray(b.serviceLines) && b.serviceLines.length) {
+    b.serviceLines.slice(0, 10).forEach((l) => {
+      if (!l || typeof l.slug !== "string" || !l.slug) return;
+      const m2 = num(l.m2) || (typeof l.bracket === "number" ? BRACKET_M2[l.bracket] || null : null) || num(l.zone && l.zone.m2);
+      lines.push({ slug: l.slug.slice(0, 80), m2: m2 || null, area_text: b.serviceLines.length === 1 ? areaText : "" });
+    });
+  } else if (typeof b.serviceSlug === "string" && b.serviceSlug) {
+    lines.push({ slug: b.serviceSlug.slice(0, 80), m2: num(b.areaM2), area_text: areaText });
+  }
+  if (b.windows && b.windows.standalone) lines.push({ slug: "mycie-okien", m2: num(b.windows.m2), area_text: "" });
+  return { lines };
+}
+
+async function isSlotFree(date, time, job) {
   const SUPABASE_URL = process.env.supabase_url;
   const SUPABASE_ANON_KEY = process.env.Supabase_anon_key;
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return true;
@@ -166,7 +186,7 @@ async function isSlotFree(date, time) {
     const r = await fetchT(SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/public_slot_free", {
       method: "POST",
       headers: { "Content-Type": "application/json", "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY },
-      body: JSON.stringify({ p_date: date, p_time: String(time).slice(0, 5) })
+      body: JSON.stringify({ p_date: date, p_time: String(time).slice(0, 5), p_job: job || null })
     });
     if (!r.ok) return true;
     return (await r.json()) !== false;
@@ -1066,7 +1086,7 @@ export default async function handler(req, res) {
   if (scheduledDate) {
     // Crew capacity (Vershy orders + accepted Clean Whale orders, 30 min travel, number of crews from Owner Admin):
     // a slot where every crew is busy is refused before anything is created. Fails open if the check is unavailable.
-    if (scheduledTime && !(await isSlotFree(scheduledDate, scheduledTime))) {
+    if (scheduledTime && !(await isSlotFree(scheduledDate, scheduledTime, jobFromBody(req.body)))) {
       return res.status(409).json({ success: false, code: "slot_taken", error: "Ten termin jest już zajęty" });
     }
     const winCheck = checkWindowPricing(req.body);

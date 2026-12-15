@@ -63,16 +63,40 @@
   // public_slot_availability returns only date / slot / free — no personal data. Fails open: if the RPC is
   // missing or the request fails, slots behave exactly as before (the server re-checks on submit anyway).
   var bk_busySlots = {}; // 'YYYY-MM-DD|HH:MM' -> true when every crew is busy
+  // What the new order is, for its duration by the approved norms (service, area; services done one after another add up,
+  // add-ons are part of the package). Same shape is built server-side in api/submit.js (jobFromBody).
+  var BK_BRACKET_M2 = [30, 45, 60, 75, 90];
+  function bk_jobFromOrder(d){
+    d = d || {};
+    var lines = [], areaText = d.areaRange || d.area || '';
+    if(Array.isArray(d.serviceLines) && d.serviceLines.length){
+      d.serviceLines.forEach(function(l){
+        if(!l || !l.slug) return;
+        var m2 = l.m2 > 0 ? l.m2 : (typeof l.bracket === 'number' ? BK_BRACKET_M2[l.bracket] : (l.zone && l.zone.m2 > 0 ? l.zone.m2 : null));
+        lines.push({ slug: l.slug, m2: m2 || null, area_text: d.serviceLines.length === 1 ? areaText : '' });
+      });
+    } else if(d.serviceSlug){
+      lines.push({ slug: d.serviceSlug, m2: d.areaM2 || null, area_text: areaText });
+    }
+    if(d.windows && d.windows.standalone) lines.push({ slug: 'mycie-okien', m2: d.windows.m2 || null, area_text: '' });
+    return { lines: lines };
+  }
+  var bk_capacityKey = null;
   function bk_loadCapacity(){
+    var job = bk_jobFromOrder(window.bk_orderData);
+    var key = JSON.stringify(job);
+    if(key === bk_capacityKey) return;
+    bk_capacityKey = key;
     var from = bk_warsawNow().iso;
     var to = new Date(Date.parse(from + 'T12:00:00Z') + 92 * 86400000).toISOString().slice(0, 10);
     fetch(BK_SUPABASE_URL + '/rest/v1/rpc/public_slot_availability', {
       method: 'POST',
       headers: { 'Content-Type':'application/json', 'apikey': BK_SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + BK_SUPABASE_ANON_KEY },
-      body: JSON.stringify({ p_from: from, p_to: to, p_slot_starts: BK_SLOTS.map(function(s){ return s.start; }) })
+      body: JSON.stringify({ p_from: from, p_to: to, p_slot_starts: BK_SLOTS.map(function(s){ return s.start; }), p_job: job })
     })
       .then(function(r){ return r.ok ? r.json() : []; })
       .then(function(rows){
+        if(key !== bk_capacityKey) return; // a newer order replaced this one while the request was in flight
         var busy = {};
         (rows || []).forEach(function(row){ if(row && row.free === false) busy[row.day + '|' + row.slot_start] = true; });
         bk_busySlots = busy;
@@ -80,7 +104,7 @@
         if(typeof bk_renderCal === 'function') bk_renderCal();
         if(bk_selectedDate && typeof bk_renderSlots === 'function') bk_renderSlots();
       })
-      .catch(function(){});
+      .catch(function(){ if(key === bk_capacityKey) bk_capacityKey = null; });
   }
 
   /* ─── TRANSLATIONS ─────────────────────────────────── */
@@ -478,6 +502,7 @@
   window.bk_renderOrder = function() {
     var d = window.bk_orderData;
     if(!d) return;
+    bk_loadCapacity(); // the order (service / area) sets its duration → which slots are free
     bk_ensureSummary();
     // Window cleaning: the rate follows the SERVICE date (assets/js/window-tariffs.js) — re-priced whenever the date changes.
     var winIso = bk_selectedDate ? bk_isoDate(bk_selectedDate) : null;
@@ -1257,7 +1282,7 @@
       var fieldByCode = {invalid_name:'bk-name', invalid_phone:'bk-phone', invalid_email:'bk-email', invalid_postal:'bk-postal'};
       var keyByCode = {invalid_name:'errName', invalid_phone:'errPhone', invalid_email:'errEmail', invalid_postal:'errPostal', too_long:'errTooLong', slot_taken:'slotTaken'};
       // 409 slot_taken: every crew is busy at that time (checked on the server) — refresh the calendar so the slot shows as taken.
-      if(code === 'slot_taken'){ bk_loadCapacity(); var slotsBox = document.getElementById('bk-slotsContainer'); if(slotsBox) slotsBox.classList.add('bk-invalid'); }
+      if(code === 'slot_taken'){ bk_capacityKey = null; bk_loadCapacity(); var slotsBox = document.getElementById('bk-slotsContainer'); if(slotsBox) slotsBox.classList.add('bk-invalid'); }
       errEl.style.whiteSpace = 'pre-line';
       // Validation problem -> its own message. Anything else (network, database down):
       // say plainly that the order was NOT accepted, then the generic "try again / call".
