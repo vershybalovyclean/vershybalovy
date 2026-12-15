@@ -15,7 +15,7 @@ const TIMEOUT_DEFAULT_MS = 4000;
 function fetchT(url, opts, ms) {
   const o = Object.assign({}, opts || {});
   if (!o.signal && typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-    const isLookup = /\/rest\/v1\/(rpc\/resolve_|rpc\/get_public_|rpc\/validate_|services\?|properties\?)|\/auth\/v1\/user/.test(String(url));
+    const isLookup = /\/rest\/v1\/(rpc\/resolve_|rpc\/get_public_|rpc\/public_slot_|rpc\/validate_|services\?|properties\?)|\/auth\/v1\/user/.test(String(url));
     o.signal = AbortSignal.timeout(ms || (isLookup ? TIMEOUT_LOOKUP_MS : TIMEOUT_DEFAULT_MS));
   }
   return globalThis.fetch(url, o);
@@ -154,6 +154,25 @@ function validateSubmission(body) {
     }
   }
   return null;
+}
+
+// Crew capacity check (public_slot_free RPC in Owner Admin's Supabase). true = free, or the check could not run
+// (missing RPC, timeout) — a technical problem must never block a real booking; the calendar shows the same data.
+async function isSlotFree(date, time) {
+  const SUPABASE_URL = process.env.supabase_url;
+  const SUPABASE_ANON_KEY = process.env.Supabase_anon_key;
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return true;
+  try {
+    const r = await fetchT(SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/public_slot_free", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY },
+      body: JSON.stringify({ p_date: date, p_time: String(time).slice(0, 5) })
+    });
+    if (!r.ok) return true;
+    return (await r.json()) !== false;
+  } catch (e) {
+    return true;
+  }
 }
 
 // From defaults to Resend's sandbox sender exactly as before; set the optional
@@ -1045,6 +1064,11 @@ export default async function handler(req, res) {
   // recalculated lines go back (409 price_changed) and the browser asks the client to confirm the new price, then resends.
   let priceUnverified = null; // reasons, when the price of a booking could not be fully checked
   if (scheduledDate) {
+    // Crew capacity (Vershy orders + accepted Clean Whale orders, 30 min travel, number of crews from Owner Admin):
+    // a slot where every crew is busy is refused before anything is created. Fails open if the check is unavailable.
+    if (scheduledTime && !(await isSlotFree(scheduledDate, scheduledTime))) {
+      return res.status(409).json({ success: false, code: "slot_taken", error: "Ten termin jest już zajęty" });
+    }
     const winCheck = checkWindowPricing(req.body);
     if (winCheck && !winCheck.ok) {
       return res.status(409).json({

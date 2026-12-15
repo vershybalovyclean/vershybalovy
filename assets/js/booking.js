@@ -59,6 +59,30 @@
     })
     .catch(function(){});
 
+  // Crew capacity (Owner Admin: Vershy orders + accepted Clean Whale orders, 30 min travel, number of crews).
+  // public_slot_availability returns only date / slot / free — no personal data. Fails open: if the RPC is
+  // missing or the request fails, slots behave exactly as before (the server re-checks on submit anyway).
+  var bk_busySlots = {}; // 'YYYY-MM-DD|HH:MM' -> true when every crew is busy
+  function bk_loadCapacity(){
+    var from = bk_warsawNow().iso;
+    var to = new Date(Date.parse(from + 'T12:00:00Z') + 92 * 86400000).toISOString().slice(0, 10);
+    fetch(BK_SUPABASE_URL + '/rest/v1/rpc/public_slot_availability', {
+      method: 'POST',
+      headers: { 'Content-Type':'application/json', 'apikey': BK_SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + BK_SUPABASE_ANON_KEY },
+      body: JSON.stringify({ p_from: from, p_to: to, p_slot_starts: BK_SLOTS.map(function(s){ return s.start; }) })
+    })
+      .then(function(r){ return r.ok ? r.json() : []; })
+      .then(function(rows){
+        var busy = {};
+        (rows || []).forEach(function(row){ if(row && row.free === false) busy[row.day + '|' + row.slot_start] = true; });
+        bk_busySlots = busy;
+        if(bk_selectedDate && bk_selectedSlot && !bk_selectedSlotStillValid()) bk_selectedSlot = null;
+        if(typeof bk_renderCal === 'function') bk_renderCal();
+        if(bk_selectedDate && typeof bk_renderSlots === 'function') bk_renderSlots();
+      })
+      .catch(function(){});
+  }
+
   /* ─── TRANSLATIONS ─────────────────────────────────── */
   var BK_TX = {
     pl:{
@@ -96,6 +120,7 @@
       bonusNote:'✓ Bonus już wliczony — bez dopłat',
       slotNight:'po 21:00',
       slotExpired:'Wybrana godzina jest już niedostępna (rezerwacja min. 2 godziny wcześniej). Wybierz inny termin.',
+      slotTaken:'Ten termin został właśnie zajęty. Wybierz inną godzinę lub dzień.',
       errName:'Podaj imię i nazwisko (min. 2 znaki).',
       errPhone:'Podaj poprawny numer telefonu, np. +48 600 123 456 lub 600 123 456.',
       errEmail:'Podaj poprawny adres e-mail (np. anna@example.com) lub zostaw pole puste.',
@@ -153,6 +178,7 @@
       bonusNote:'✓ Бонус вже включено — без доплат',
       slotNight:'після 21:00',
       slotExpired:'Обраний час уже недоступний (бронювання мін. за 2 години). Оберіть інший час.',
+      slotTaken:'Цей час щойно зайняли. Оберіть іншу годину або день.',
       errName:'Вкажіть ім\'я та прізвище (мін. 2 символи).',
       errPhone:'Вкажіть коректний номер телефону, напр. +48 600 123 456 або 600 123 456.',
       errEmail:'Вкажіть коректну адресу e-mail (напр. anna@example.com) або залиште поле порожнім.',
@@ -210,6 +236,7 @@
       bonusNote:'✓ Бонус уже включён — без доплат',
       slotNight:'после 21:00',
       slotExpired:'Выбранное время уже недоступно (бронирование мин. за 2 часа). Выберите другое время.',
+      slotTaken:'Это время только что заняли. Выберите другой час или день.',
       errName:'Укажите имя и фамилию (мин. 2 символа).',
       errPhone:'Укажите корректный номер телефона, напр. +48 600 123 456 или 600 123 456.',
       errEmail:'Укажите корректный адрес e-mail (напр. anna@example.com) или оставьте поле пустым.',
@@ -267,6 +294,7 @@
       bonusNote:'✓ Bonus already included — no extra charge',
       slotNight:'after 21:00',
       slotExpired:'The selected time is no longer available (bookings at least 2 hours ahead). Please choose another time.',
+      slotTaken:'This time has just been booked. Please choose another time or day.',
       errName:'Enter your full name (at least 2 characters).',
       errPhone:'Enter a valid phone number, e.g. +48 600 123 456 or 600 123 456.',
       errEmail:'Enter a valid e-mail address (e.g. anna@example.com) or leave it empty.',
@@ -354,6 +382,7 @@
   }
   function bk_slotAvailable(isoDate, slot){
     if(!isoDate || !slot) return true;
+    if(bk_busySlots[isoDate + '|' + slot.start]) return false;
     var now = bk_warsawNow();
     if(isoDate < now.iso) return false;
     if(isoDate > now.iso) return true;
@@ -512,7 +541,7 @@
       var cls = 'bk-day';
       var disabled = '';
       // Past days (Warsaw date) and today once no slot is ≥120 min ahead.
-      var pastOrFull = dIso < todayIso || (dIso === todayIso && !bk_anySlotAvailable(dIso));
+      var pastOrFull = dIso < todayIso || (dIso >= todayIso && !bk_anySlotAvailable(dIso));
       if(pastOrFull||dow===0||bk_blockedDates[dIso]){ cls+=' bk-none'; disabled='disabled'; }
       var bonus = (!disabled&&bk_getBonus(date));
       if(bonus) cls+=' bk-bonus';
@@ -1226,7 +1255,9 @@
       // and mark the field. Anything else (network, 5xx) keeps the generic message.
       var code = err && err.code;
       var fieldByCode = {invalid_name:'bk-name', invalid_phone:'bk-phone', invalid_email:'bk-email', invalid_postal:'bk-postal'};
-      var keyByCode = {invalid_name:'errName', invalid_phone:'errPhone', invalid_email:'errEmail', invalid_postal:'errPostal', too_long:'errTooLong'};
+      var keyByCode = {invalid_name:'errName', invalid_phone:'errPhone', invalid_email:'errEmail', invalid_postal:'errPostal', too_long:'errTooLong', slot_taken:'slotTaken'};
+      // 409 slot_taken: every crew is busy at that time (checked on the server) — refresh the calendar so the slot shows as taken.
+      if(code === 'slot_taken'){ bk_loadCapacity(); var slotsBox = document.getElementById('bk-slotsContainer'); if(slotsBox) slotsBox.classList.add('bk-invalid'); }
       errEl.style.whiteSpace = 'pre-line';
       // Validation problem -> its own message. Anything else (network, database down):
       // say plainly that the order was NOT accepted, then the generic "try again / call".
@@ -1484,5 +1515,6 @@
   bk_renderSlots();
   bk_applyTexts();
   bk_initClientSession();
+  bk_loadCapacity();
 
 })();
