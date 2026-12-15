@@ -256,7 +256,7 @@ window.addEventListener('load',function(){ if(!location.hash){ window.scrollTo(0
     <div class="pn-hero-badge" id="pn-hero-badge">👥 Познакомьтесь с Vershy Property Care</div>
     <h1 id="pn-hero-h1">Кто мы<br><em>и почему нам можно доверять</em></h1>
     <p class="pn-hero-sub" id="pn-hero-sub">Убираем с увлечением и ответственностью. Каждый объект для нас — как собственный дом.</p>
-    <a href="https://www.vershclean.pl/#wycena" class="btn-prim" id="pn-hero-btn">📋 Заказать уборку</a>
+    <a href="/ru#wycena" class="btn-prim" id="pn-hero-btn">📋 Заказать уборку</a>
   </div>
 </section>
 
@@ -439,7 +439,7 @@ window.addEventListener('load',function(){ if(!location.hash){ window.scrollTo(0
     <h2 id="pn-cta-h2" style="font-family:Montserrat,sans-serif;font-size:clamp(22px,3vw,32px);font-weight:900;color:#fff;margin-bottom:12px">Готовы к чистому дому?</h2>
     <p id="pn-cta-sub" style="color:rgba(255,255,255,.88);font-size:15px;margin-bottom:28px">Бесплатная оценка по фото. Отвечаем в течение нескольких часов.</p>
     <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap">
-      <a href="https://www.vershclean.pl/#wycena" class="btn-prim" id="pn-cta-btn1">📋 Получить оценку</a>
+      <a href="/ru#wycena" class="btn-prim" id="pn-cta-btn1">📋 Получить оценку</a>
       <a href="https://wa.me/48514363538" class="btn-wa" target="_blank" id="pn-cta-btn2">💬 Написать в WhatsApp</a>
     </div>
   </div>
@@ -1803,7 +1803,7 @@ function renderSrvShort() {
       '</div>'+
       '<div class="srv-short-desc">'+L.desc+'</div>'+
       '<div class="srv-short-price">'+L.price+'</div>'+
-      '<a href="/'+L.link+'" class="srv-short-btn">'+btnTxt+'</a>'+
+      '<a href="'+(lang==='pl'?'':'/'+lang)+L.link+'" class="srv-short-btn">'+btnTxt+'</a>'+
       '</div>';
   }).join('');
 }
@@ -1813,7 +1813,7 @@ function renderQsv() {
   if(!g) return;
   g.innerHTML = SRV_SHORT.map(function(s) {
     var L = s[lang]||s.pl;
-    return '<a href="/'+L.link+'" class="qsv-card">'+
+    return '<a href="'+(lang==='pl'?'':'/'+lang)+L.link+'" class="qsv-card">'+
       '<img src="/'+s.img+'" alt="'+L.name+'" loading="eager">'+
       '<span class="qsv-card-arrow">→</span>'+
       '<div class="qsv-card-body">'+
