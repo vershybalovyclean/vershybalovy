@@ -387,7 +387,7 @@ window.addEventListener('load',function(){ if(!location.hash){ window.scrollTo(0
     ctaBtn.addEventListener('click', function(){
       if(!selected) return;
       var m2 = m2Input ? parseFloat(m2Input.value) : 0;
-      window.location.href = selected.link + (selected.needsM2 && m2 > 0 ? ('?m2=' + m2) : '');
+      window.location.href = (lang==='pl'?'':'/'+lang) + selected.link + (selected.needsM2 && m2 > 0 ? ('?m2=' + m2) : '');
     });
   }
 })();
@@ -2087,7 +2087,7 @@ function renderSrvShort() {
       '</div>'+
       '<div class="srv-short-desc">'+L.desc+'</div>'+
       '<div class="srv-short-price">'+L.price+'</div>'+
-      '<a href="/'+L.link+'" class="srv-short-btn">'+btnTxt+'</a>'+
+      '<a href="'+(lang==='pl'?'':'/'+lang)+L.link+'" class="srv-short-btn">'+btnTxt+'</a>'+
       '</div>';
   }).join('');
 }
@@ -2103,7 +2103,7 @@ function renderQsv() {
     var base = hashIdx===-1 ? L.link : L.link.slice(0,hashIdx);
     var hash = hashIdx===-1 ? '' : L.link.slice(hashIdx);
     var href = (m2>0 && base) ? base+'?m2='+m2+hash : L.link;
-    return '<a href="/'+href+'" class="hero-calc-menu-item">'+
+    return '<a href="'+(lang==='pl'?'':'/'+lang)+href+'" class="hero-calc-menu-item">'+
       '<span class="hero-calc-menu-icon">'+s.icon+'</span>'+
       '<span class="hero-calc-menu-text">'+L.name+'</span>'+
       '<span class="hero-calc-menu-price">'+L.price+'</span>'+
