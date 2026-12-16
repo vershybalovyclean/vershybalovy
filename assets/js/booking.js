@@ -69,7 +69,9 @@
   // public_site_availability decides on the server: today up to the same date two months ahead (Europe/Warsaw), no slot sooner
   // than 120 min, Sunday closed. It returns only day / time / free — no source, order numbers, amounts or personal data.
   // Fails CLOSED: until the answer arrives, or if the check fails, no time can be picked (a notice explains it).
-  var bk_freeSlots = {};        // 'YYYY-MM-DD|HH:MM' -> true when the slot can be booked
+  var bk_freeSlots = {};        // 'YYYY-MM-DD|HH:MM' -> true when the start time can be picked
+  var bk_agreeSlots = {};       // same key -> true when the start is free but duration / crew / end of working day must be agreed
+  var bk_individual = false;    // client asked to agree the date and time individually (no start time is sent)
   var bk_capState = 'loading';  // 'loading' | 'ok' | 'error'
   var bk_needsAgreement = false; // the order has no duration norm → time agreed individually
   var BK_BRACKET_M2 = [30, 45, 60, 75, 90];
@@ -114,9 +116,12 @@
       .then(function(res){
         if(key !== bk_capacityKey) return; // a newer order replaced this one while the request was in flight
         if(!res || !Array.isArray(res.slots)) throw new Error('availability format');
-        var free = {};
-        res.slots.forEach(function(row){ if(row && row.f === true) free[row.d + '|' + row.s] = true; });
+        var free = {}, agree = {};
+        res.slots.forEach(function(row){
+          if(row && row.f === true){ free[row.d + '|' + row.s] = true; if(row.a === true) agree[row.d + '|' + row.s] = true; }
+        });
         bk_freeSlots = free;
+        bk_agreeSlots = agree;
         bk_needsAgreement = !!res.needs_agreement;
         bk_capState = 'ok';
         var lostSlot = !!(bk_selectedDate && bk_selectedSlot && !bk_agreeMode() && !bk_selectedSlotStillValid());
@@ -129,6 +134,7 @@
         if(key !== bk_capacityKey) return;
         if(silent && bk_capState === 'ok') return; // background refresh failed: keep what is shown; the server re-checks the time on submit
         bk_freeSlots = {};
+        bk_agreeSlots = {};
         bk_capState = 'error';
         bk_capRefresh();
         // Asked again in 30 s, or at once when the order changes (another service / area = another key).
@@ -137,7 +143,30 @@
   }
   // Order without a duration norm: no specific time is booked on the site — the client picks a preferred day,
   // the date and time are agreed individually (the request is saved without a time and does not hold a crew).
-  function bk_agreeMode(){ return bk_capState === 'ok' && bk_needsAgreement && !!window.bk_orderData; }
+  function bk_agreeMode(){ return bk_individual; }
+  // The picked start is free, but the estimated duration needs agreeing (overlap with another order, end after working hours,
+  // no duration norm, maybe another crew): the request is still sent, with this start, and the Owner confirms it.
+  function bk_pickedNeedsAgreement(){
+    if(!bk_selectedDate || !bk_selectedSlot) return false;
+    var s = BK_SLOTS.find(function(x){ return x.id === bk_selectedSlot; });
+    return !!(s && (bk_needsAgreement || bk_agreeSlots[bk_isoDate(bk_selectedDate) + '|' + s.start]));
+  }
+  window.bk_setIndividual = function(on){
+    bk_individual = !!on;
+    bk_selectedSlot = null; bk_slotGone = false;
+    if(bk_individual && bk_selectedDate && !bk_dayInWindow(bk_isoDate(bk_selectedDate))) bk_selectedDate = null;
+    if(!bk_individual && bk_selectedDate && !bk_anySlotAvailable(bk_isoDate(bk_selectedDate))) bk_selectedDate = null;
+    bk_renderCal(); bk_renderSlots(); bk_checkForm();
+    if(typeof window.bk_renderOrder === 'function') window.bk_renderOrder();
+  };
+  // Days a request for individual agreement may name: today .. same date two months ahead (Warsaw), not Sunday, not blocked.
+  function bk_dayInWindow(iso){
+    var now = bk_warsawNow().iso, p = now.split('-');
+    var last = new Date(+p[0], +p[1]-1+2, +p[2]);
+    if(last.getDate() !== +p[2]) last = new Date(+p[0], +p[1]-1+3, 0); // 31.12 + 2 months → last day of February
+    var dt = new Date(iso + 'T12:00:00');
+    return iso >= now && iso <= bk_isoDate(last) && dt.getDay() !== 0 && !bk_blockedDates[iso];
+  }
   function bk_capRefresh(){
     if(bk_capState !== 'loading' && bk_selectedDate && bk_selectedSlot && !bk_selectedSlotStillValid()) bk_selectedSlot = null;
     if(typeof bk_renderCal === 'function' && document.getElementById('bk-calDays')) bk_renderCal();
@@ -162,11 +191,28 @@
       if(bk_slotGone) lines.push(bk_t('slotGone'));
       var anyFree = false;
       for(var k in bk_freeSlots){ if(bk_freeSlots[k]){ anyFree = true; break; } }
-      if(bk_agreeMode()) lines.push(bk_t('capAgreement'));
-      else lines.push(anyFree ? bk_t('capWindow') : bk_t('capNone'));
+      if(bk_agreeMode()) lines.push(bk_t('capIndividual'));
+      else {
+        if(bk_pickedNeedsAgreement()) lines.push(bk_t('capPickedAgree'));
+        else if(bk_needsAgreement && window.bk_orderData) lines.push(bk_t('capAgreement'));
+        lines.push(anyFree ? bk_t('capWindow') : bk_t('capNone'));
+      }
     }
+    if(bk_capState === 'error' && !bk_agreeMode()) lines.push(bk_t('capErrorIndividual'));
     el.style.color = (bk_capState === 'error' || (bk_capState === 'ok' && bk_slotGone)) ? '#b91c1c' : '#64748b';
     el.textContent = lines.join(' ');
+    // Always possible: send the request without a start time — date and time agreed individually (also when no time is free).
+    var link = document.getElementById('bk-individual-link');
+    if(!link){
+      link = document.createElement('button');
+      link.type = 'button';
+      link.id = 'bk-individual-link';
+      link.style.cssText = 'display:block;margin:6px 0 0;padding:0;border:0;background:none;color:#2563eb;font:inherit;font-size:12px;text-decoration:underline;cursor:pointer;text-align:left';
+      link.onclick = function(){ window.bk_setIndividual(!bk_individual); };
+      el.parentNode.insertBefore(link, el.nextSibling);
+    }
+    link.style.display = bk_capState === 'loading' ? 'none' : 'block';
+    link.textContent = bk_individual ? bk_t('individualOff') : bk_t('individualOn');
   }
 
   /* ─── TRANSLATIONS ─────────────────────────────────── */
@@ -207,7 +253,7 @@
       slotNight:'po 21:00',
       slotExpired:'Wybrana godzina jest już niedostępna (rezerwacja min. 2 godziny wcześniej). Wybierz inny termin.',
       slotTaken:'Ten termin został właśnie zajęty. Wybierz inną godzinę lub dzień.',slotGone:'Wybrana godzina jest już zajęta. Wybierz inną godzinę lub dzień.',
-      capLoading:'Sprawdzamy wolne terminy…',capError:'Nie udało się sprawdzić wolnych terminów. Spróbuj ponownie za chwilę lub zadzwoń do nas.',capWindow:'Rezerwacja online: do 2 miesięcy naprzód.',capNone:'Brak wolnych terminów online w najbliższych 2 miesiącach — zadzwoń lub napisz do nas.',capAgreement:'Dla tego zamówienia nie rezerwujemy godziny online: wybierz preferowany dzień, a datę i godzinę ustalimy z Tobą indywidualnie.',timeAgreed:'do uzgodnienia',
+      capLoading:'Sprawdzamy wolne terminy…',capError:'Nie udało się sprawdzić wolnych terminów. Spróbuj ponownie za chwilę lub zadzwoń do nas.',capWindow:'Rezerwacja online: do 2 miesięcy naprzód.',capNone:'Brak wolnych terminów online w najbliższych 2 miesiącach — zadzwoń lub napisz do nas.',capAgreement:'Dla tego zamówienia czas trwania ustalimy indywidualnie: wybierz preferowaną godzinę rozpoczęcia.',capPickedAgree:'Godzina rozpoczęcia jest wolna, ale szacowany czas sprzątania może kolidować z innym zleceniem lub wykraczać poza godziny pracy. Wyślij zgłoszenie — czas trwania i skład ekipy potwierdzimy indywidualnie.',capIndividual:'Wybierz preferowany dzień — godzinę ustalimy z Tobą indywidualnie po otrzymaniu zgłoszenia.',capErrorIndividual:'Możesz też wysłać zgłoszenie bez godziny.',individualOn:'Nie ma pasującej godziny? Wyślij zgłoszenie — termin ustalimy indywidualnie',individualOff:'Wróć do wyboru godziny',timeAgreed:'do uzgodnienia',
       errName:'Podaj imię i nazwisko (min. 2 znaki).',
       errPhone:'Podaj poprawny numer telefonu, np. +48 600 123 456 lub 600 123 456.',
       errEmail:'Podaj poprawny adres e-mail (np. anna@example.com) lub zostaw pole puste.',
@@ -266,7 +312,7 @@
       slotNight:'після 21:00',
       slotExpired:'Обраний час уже недоступний (бронювання мін. за 2 години). Оберіть інший час.',
       slotTaken:'Цей час щойно зайняли. Оберіть іншу годину або день.',slotGone:'Обраний час уже зайнятий. Оберіть іншу годину або день.',
-      capLoading:'Перевіряємо вільний час…',capError:'Не вдалося перевірити вільний час. Спробуйте ще раз за хвилину або зателефонуйте нам.',capWindow:'Онлайн-бронювання: до 2 місяців наперед.',capNone:'Немає вільного часу онлайн на найближчі 2 місяці — зателефонуйте або напишіть нам.',capAgreement:'Для цього замовлення час онлайн не бронюється: оберіть бажаний день, а дату й час узгодимо з вами індивідуально.',timeAgreed:'за домовленістю',
+      capLoading:'Перевіряємо вільний час…',capError:'Не вдалося перевірити вільний час. Спробуйте ще раз за хвилину або зателефонуйте нам.',capWindow:'Онлайн-бронювання: до 2 місяців наперед.',capNone:'Немає вільного часу онлайн на найближчі 2 місяці — зателефонуйте або напишіть нам.',capAgreement:'Для цього замовлення тривалість узгодимо індивідуально: оберіть бажаний час початку.',capPickedAgree:'Час початку вільний, але орієнтовна тривалість прибирання може перетинатися з іншим замовленням або виходити за робочий час. Надішліть заявку — тривалість і склад бригади підтвердимо індивідуально.',capIndividual:'Оберіть бажаний день — час узгодимо з вами індивідуально після отримання заявки.',capErrorIndividual:'Ви також можете надіслати заявку без часу.',individualOn:'Немає зручного часу? Надішліть заявку — термін узгодимо індивідуально',individualOff:'Повернутися до вибору часу',timeAgreed:'за домовленістю',
       errName:'Вкажіть ім\'я та прізвище (мін. 2 символи).',
       errPhone:'Вкажіть коректний номер телефону, напр. +48 600 123 456 або 600 123 456.',
       errEmail:'Вкажіть коректну адресу e-mail (напр. anna@example.com) або залиште поле порожнім.',
@@ -325,7 +371,7 @@
       slotNight:'после 21:00',
       slotExpired:'Выбранное время уже недоступно (бронирование мин. за 2 часа). Выберите другое время.',
       slotTaken:'Это время только что заняли. Выберите другой час или день.',slotGone:'Выбранное время уже занято. Выберите другой час или день.',
-      capLoading:'Проверяем свободное время…',capError:'Не удалось проверить свободное время. Попробуйте ещё раз через минуту или позвоните нам.',capWindow:'Онлайн-запись: до 2 месяцев вперёд.',capNone:'Нет свободного времени онлайн на ближайшие 2 месяца — позвоните или напишите нам.',capAgreement:'Для этого заказа время онлайн не бронируется: выберите желаемый день, а дату и время согласуем с вами индивидуально.',timeAgreed:'по согласованию',
+      capLoading:'Проверяем свободное время…',capError:'Не удалось проверить свободное время. Попробуйте ещё раз через минуту или позвоните нам.',capWindow:'Онлайн-запись: до 2 месяцев вперёд.',capNone:'Нет свободного времени онлайн на ближайшие 2 месяца — позвоните или напишите нам.',capAgreement:'Для этого заказа продолжительность согласуем индивидуально: выберите желаемое время начала.',capPickedAgree:'Время начала свободно, но ориентировочная продолжительность уборки может пересекаться с другим заказом или выходить за рабочее время. Отправьте заявку — продолжительность и состав бригады подтвердим индивидуально.',capIndividual:'Выберите желаемый день — время согласуем с вами индивидуально после получения заявки.',capErrorIndividual:'Вы также можете отправить заявку без времени.',individualOn:'Нет подходящего времени? Отправьте заявку — срок согласуем индивидуально',individualOff:'Вернуться к выбору времени',timeAgreed:'по согласованию',
       errName:'Укажите имя и фамилию (мин. 2 символа).',
       errPhone:'Укажите корректный номер телефона, напр. +48 600 123 456 или 600 123 456.',
       errEmail:'Укажите корректный адрес e-mail (напр. anna@example.com) или оставьте поле пустым.',
@@ -384,7 +430,7 @@
       slotNight:'after 21:00',
       slotExpired:'The selected time is no longer available (bookings at least 2 hours ahead). Please choose another time.',
       slotTaken:'This time has just been booked. Please choose another time or day.',slotGone:'The time you picked is no longer available. Please choose another time or day.',
-      capLoading:'Checking available times…',capError:'We could not check available times. Please try again in a moment or call us.',capWindow:'Online booking: up to 2 months ahead.',capNone:'No free times online in the next 2 months — please call or message us.',capAgreement:'No time is booked online for this order: choose a preferred day and we will agree the date and time with you individually.',timeAgreed:'to be agreed',
+      capLoading:'Checking available times…',capError:'We could not check available times. Please try again in a moment or call us.',capWindow:'Online booking: up to 2 months ahead.',capNone:'No free times online in the next 2 months — please call or message us.',capAgreement:'For this order we will agree the duration individually: choose your preferred start time.',capPickedAgree:'The start time is free, but the estimated cleaning time may overlap another order or run past working hours. Send the request and we will confirm the duration and the team individually.',capIndividual:'Choose a preferred day and we will agree the time with you individually once we receive your request.',capErrorIndividual:'You can also send a request without a time.',individualOn:'No suitable time? Send a request and we will agree the date and time individually',individualOff:'Back to choosing a time',timeAgreed:'to be agreed',
       errName:'Enter your full name (at least 2 characters).',
       errPhone:'Enter a valid phone number, e.g. +48 600 123 456 or 600 123 456.',
       errEmail:'Enter a valid e-mail address (e.g. anna@example.com) or leave it empty.',
@@ -432,15 +478,23 @@
   }
 
   /* ─── TIME SLOTS ───────────────────────────────────── */
-  var BK_SLOTS = [
-    {id:'s1',icon:'🌅',label:'09:00–11:00',start:'09:00',tag:{pl:'Polecamy z rana!',uk:'Радимо вранці!',ru:'Рекомендуем с утра!',en:'Best in the morning!'}},
-    {id:'s2',icon:'☀️',label:'11:00–13:00',start:'11:00',tag:{pl:'Najczęściej wybierany',uk:'Найчастіше обирають',ru:'Чаще всего выбирают',en:'Most popular'}},
-    {id:'s3',icon:'🌤',label:'13:00–15:00',start:'13:00',tag:{pl:'',uk:'',ru:'',en:''}},
-    {id:'s4',icon:'🌇',label:'15:00–17:00',start:'15:00',tag:{pl:'',uk:'',ru:'',en:''}},
-    {id:'s5',icon:'🌆',label:'17:00–19:00',start:'17:00',tag:{pl:'',uk:'',ru:'',en:''}},
-    {id:'s6',icon:'🌃',label:'19:00–21:00',start:'19:00',tag:{pl:'',uk:'',ru:'',en:''}},
-    {id:'s7',icon:'🌙',label:'po 21:00',labelKey:'slotNight',start:'21:00',tag:{pl:'+100% — wyjazd nocny',uk:'+100% — нічний виїзд',ru:'+100% — ночной выезд',en:'+100% — night visit'},night:true}
-  ];
+  // Start times every 30 min within the working day (09:00–20:30) + the night start 21:00 (+100%, unchanged).
+  // label = start time (PL order text for the team); the server decides which starts are free.
+  var BK_SLOTS = (function(){
+    var icons = [[11,'🌅'],[13,'☀️'],[15,'🌤'],[17,'🌇'],[19,'🌆'],[21,'🌃']];
+    var tags = {
+      '09:00': {pl:'Polecamy z rana!',uk:'Радимо вранці!',ru:'Рекомендуем с утра!',en:'Best in the morning!'},
+      '11:00': {pl:'Najczęściej wybierany',uk:'Найчастіше обирають',ru:'Чаще всего выбирают',en:'Most popular'}
+    };
+    var out = [];
+    for(var m = 9*60; m < 21*60; m += 30){
+      var hh = String(Math.floor(m/60)).padStart(2,'0'), mm = String(m%60).padStart(2,'0'), st = hh+':'+mm;
+      var icon = icons.filter(function(x){ return m < x[0]*60; })[0][1];
+      out.push({id:'t'+hh+mm, icon:icon, label:st, start:st, tag:tags[st] || {pl:'',uk:'',ru:'',en:''}});
+    }
+    out.push({id:'s7',icon:'🌙',label:'po 21:00',labelKey:'slotNight',start:'21:00',tag:{pl:'+100% — wyjazd nocny',uk:'+100% — нічний виїзд',ru:'+100% — ночной выезд',en:'+100% — night visit'},night:true});
+    return out;
+  })();
 
   // Visitor-facing slot label (translated where the label is a phrase, e.g.
   // "po 21:00"); the order text sent to the team always uses s.label (PL).
@@ -458,7 +512,7 @@
      timezone. A slot is bookable only if it starts at least BK_MIN_LEAD_MIN
      minutes from now. Re-checked at submit time (bk_validateAndHighlight). */
   var BK_TZ = 'Europe/Warsaw';
-  var BK_MIN_LEAD_MIN = 120;
+  var BK_MIN_LEAD_MIN = 30; // the server (site_lead_minutes) decides; this only hides starts that are already too close
   function bk_warsawNow(){
     try {
       var p = {};
@@ -633,7 +687,7 @@
       var cls = 'bk-day';
       var disabled = '';
       // Past days (Warsaw date) and today once no slot is ≥120 min ahead.
-      var pastOrFull = dIso < todayIso || (dIso >= todayIso && !bk_agreeMode() && !bk_anySlotAvailable(dIso));
+      var pastOrFull = dIso < todayIso || (bk_agreeMode() ? !bk_dayInWindow(dIso) : !bk_anySlotAvailable(dIso));
       if(pastOrFull||dow===0||bk_blockedDates[dIso]){ cls+=' bk-none'; disabled='disabled'; }
       var bonus = (!disabled&&bk_getBonus(date));
       if(bonus) cls+=' bk-bonus';
@@ -1156,7 +1210,7 @@
     var l = typeof lang!=='undefined'?lang:'pl';
     var locale = bk_t('LOCALE');
     var slotObj = BK_SLOTS.find(function(s){return s.id===bk_selectedSlot;});
-    var slotLabel = slotObj?slotObj.label:(bk_agreeMode()?'do uzgodnienia (brak normy czasu)':'');  // PL — order text for the team
+    var slotLabel = slotObj?(slotObj.label + (bk_pickedNeedsAgreement()?' (start; czas trwania do uzgodnienia)':'')):(bk_agreeMode()?'do uzgodnienia (klient prosi o dobór daty i godziny)':'');  // PL — order text for the team
     var slotDisplay = slotObj?bk_slotDisplayLabel(slotObj):(bk_agreeMode()?bk_t('timeAgreed'):''); // visitor's language — recap
     var dateLabel = bk_selectedDate.toLocaleDateString(locale,{weekday:'long',day:'numeric',month:'long'});
     var d = window.bk_orderData||{};

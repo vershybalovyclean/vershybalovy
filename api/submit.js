@@ -191,9 +191,10 @@ function jobFromBody(b) {
 }
 
 // Free-time check right before the order is created (public_site_slot_check RPC in Owner Admin's Supabase): today up to
-// two months ahead, no slot sooner than 120 min, Sunday and blocked days closed, Vershy + accepted Clean Whale orders,
-// 30 min travel, number of crews. Returns {free, needsAgreement}, or null when the check could not run — the booking is then
-// NOT accepted (503 availability_unavailable): an unknown state is never treated as free.
+// two months ahead, start not sooner than 30 min, Sunday and blocked days closed, Vershy (actual end when finished) + cyclic
+// visits + accepted Clean Whale orders, 30 min travel, number of crews. free = the start time is still free; the estimated
+// duration never refuses a request: agreement lists what the Owner must agree (overlap / after_hours / no_norm).
+// Returns null when the check could not run — a request WITH a start time is then NOT accepted (503 availability_unavailable).
 async function siteSlotCheck(date, time, job) {
   const SUPABASE_URL = process.env.supabase_url;
   const SUPABASE_ANON_KEY = process.env.Supabase_anon_key;
@@ -207,7 +208,9 @@ async function siteSlotCheck(date, time, job) {
     if (!r.ok) { console.error("public_site_slot_check failed", r.status, (await r.text().catch(() => "")).slice(0, 200)); return null; }
     const out = await r.json();
     if (!out || typeof out.free !== "boolean") return null;
-    return { free: out.free, needsAgreement: out.needs_agreement === true };
+    return { free: out.free, needsAgreement: out.needs_agreement === true,
+             minutes: Number.isFinite(out.minutes) ? out.minutes : null,
+             agreement: Array.isArray(out.agreement) ? out.agreement.filter((x) => typeof x === "string").slice(0, 5) : [] };
   } catch (e) {
     console.error("public_site_slot_check threw", e && e.message);
     return null;
@@ -866,6 +869,8 @@ async function insertSupabaseRequest(data) {
         marketing_photo_consent: typeof data.marketingPhotoConsent === "boolean" ? data.marketingPhotoConsent : null,
         promo_code: data.promoCode || null,
         promo_discount_amount: (typeof data.promoDiscountAmount === "number") ? data.promoDiscountAmount : 0,
+        ...(data.siteEstimate > 0 ? { site_estimate_minutes: data.siteEstimate } : {}),
+        ...(Array.isArray(data.siteAgreement) && data.siteAgreement.length ? { site_agreement: data.siteAgreement } : {}),
         ...staffNote(data),
         ...attribution
     };
@@ -1039,9 +1044,31 @@ function turnkeyLevelNote(data) {
 
 // internal_notes written by the website: the turnkey soiling level and/or the "price not verified" mark.
 const PRICE_UNVERIFIED_NOTE_PL = "⚠ Цена не проверена по каталогу / Cena nie została zweryfikowana z cennikiem — проверьте перед подтверждением.";
-const NO_NORM_NOTE = "⏱ Нет норматива продолжительности / Brak normy czasu — время не забронировано: дату и время согласовать с клиентом индивидуально.";
+// What the Owner has to agree for a website request (requests.site_agreement), as a note for the team.
+const AGREEMENT_NOTES = {
+  overlap: "⏱ Расчётная длительность пересекается с другим заказом (возможно, нужна ещё бригада) / Szacowany czas koliduje z innym zleceniem — согласовать длительность и состав бригады.",
+  after_hours: "⏱ Расчётное окончание после рабочего графика / Szacowany koniec po godzinach pracy — согласовать.",
+  no_norm: "⏱ Нет норматива продолжительности / Brak normy czasu — длительность согласовать.",
+  no_time: "⏱ Клиент просит подобрать дату и время / Klient prosi o dobór terminu — дату и время согласовать индивидуально."
+};
+function agreementNote(data) {
+  const list = Array.isArray(data.siteAgreement) ? data.siteAgreement : [];
+  if (!list.length) return null;
+  const lines = list.map((k) => AGREEMENT_NOTES[k]).filter(Boolean);
+  if (data.siteEstimate > 0) {
+    const h = Math.floor(data.siteEstimate / 60), m = data.siteEstimate % 60;
+    let line = "Предварительная длительность / Szacowany czas: " + h + " ч " + String(m).padStart(2, "0") + " мин";
+    if (data.scheduledTime) {
+      const st = String(data.scheduledTime).slice(0, 5).split(":").map(Number);
+      const end = st[0] * 60 + st[1] + data.siteEstimate;
+      line += ", окончание ≈ " + (end >= 1440 ? "+1 д. " : "") + String(Math.floor(end % 1440 / 60)).padStart(2, "0") + ":" + String(end % 60).padStart(2, "0");
+    }
+    lines.push(line + ". Заявка не подтверждена автоматически.");
+  }
+  return lines.join("\n");
+}
 function staffNote(data) {
-  const parts = [turnkeyLevelNote(data).internal_notes, data.priceUnverified ? PRICE_UNVERIFIED_NOTE_PL : null, data.needsAgreement ? NO_NORM_NOTE : null].filter(Boolean);
+  const parts = [turnkeyLevelNote(data).internal_notes, data.priceUnverified ? PRICE_UNVERIFIED_NOTE_PL : null, agreementNote(data)].filter(Boolean);
   return parts.length ? { internal_notes: parts.join("\n") } : {};
 }
 
@@ -1110,21 +1137,23 @@ export default async function handler(req, res) {
   // the tariff for that date is never saved silently and never replaced behind the client's back: nothing is created, the
   // recalculated lines go back (409 price_changed) and the browser asks the client to confirm the new price, then resends.
   let priceUnverified = null; // reasons, when the price of a booking could not be fully checked
-  let needsAgreement = false; // the order has no duration norm → time and duration agreed individually (note for the team)
+  let siteAgreement = []; // what the Owner must agree: overlap / after_hours / no_norm / no_time (requests.site_agreement)
+  let siteEstimate = null; // preliminary duration in minutes by the norms, area and add-ons (requests.site_estimate_minutes)
   if (scheduledDate) {
-    // Free time (siteSlotCheck above): a taken / out-of-window slot is refused before anything is created; if the check
-    // cannot run, the booking is refused too (the page asks to try again or call) — never accepted on an unknown state.
-    // An order without a duration norm (service or add-on) books NO time: it is saved without a time, the date and time are
-    // agreed individually, and it does not hold a crew until the Owner sets the time. Every other order must name a free time.
-    {
-      const slot = await siteSlotCheck(scheduledDate, scheduledTime || "12:00", jobFromBody(req.body));
+    // Start time (siteSlotCheck above): a start that is already taken is refused (409 slot_taken) before anything is created;
+    // if the check cannot run, a request with a start time is refused too (503) — never accepted on an unknown state.
+    // The estimated duration never refuses a request: overlap with a later order, end after working hours, no norm or a
+    // possibly needed extra crew are saved as marks for the Owner, who confirms the order (nothing is confirmed automatically).
+    // Without a start time the client asks to agree the date and time individually: accepted, holds no crew.
+    const slot = await siteSlotCheck(scheduledDate, scheduledTime || "12:00", jobFromBody(req.body));
+    if (!scheduledTime) {
+      siteAgreement = ["no_time"];
+      if (slot && slot.minutes > 0) siteEstimate = slot.minutes;
+    } else {
       if (!slot) return res.status(503).json({ success: false, code: "availability_unavailable", error: "Nie udało się sprawdzić wolnych terminów" });
-      if (slot.needsAgreement) {
-        needsAgreement = true;
-        scheduledTime = "";
-      } else if (!scheduledTime || !slot.free) {
-        return res.status(409).json({ success: false, code: "slot_taken", error: "Ten termin jest już zajęty" });
-      }
+      if (!slot.free) return res.status(409).json({ success: false, code: "slot_taken", error: "Ten termin jest już zajęty" });
+      siteAgreement = slot.agreement;
+      if (slot.minutes > 0) siteEstimate = slot.minutes;
     }
     const winCheck = checkWindowPricing(req.body);
     if (winCheck && !winCheck.ok) {
@@ -1222,7 +1251,7 @@ export default async function handler(req, res) {
   let inserted = null; // true | "partial" | "duplicate" | false (hasBooking only)
   const seriesOut = {}; // filled by insertSupabaseRequest when a monthly series was created
   if (hasBooking) {
-    inserted = await insertSupabaseRequest({ priceUnverified: !!priceUnverified, needsAgreement, regularPlan, seriesOut, name, phone, service, comment, clientNote, partnerCode, promoCode, serviceSlug, email, address, scheduledDate, scheduledTime, price, clientToken, propertyId, clientLanguage, addons, areaM2, cleaningLevel, freqTimes, serviceLines, paymentMethod, invoiceRequested, marketingPhotoConsent, promoDiscountAmount, gclid, gbraid, wbraid, utm_source, utm_medium, utm_campaign, utm_term, utm_content, landing_page, first_visit_at, id: requestId });
+    inserted = await insertSupabaseRequest({ priceUnverified: !!priceUnverified, siteAgreement, siteEstimate, regularPlan, seriesOut, name, phone, service, comment, clientNote, partnerCode, promoCode, serviceSlug, email, address, scheduledDate, scheduledTime, price, clientToken, propertyId, clientLanguage, addons, areaM2, cleaningLevel, freqTimes, serviceLines, paymentMethod, invoiceRequested, marketingPhotoConsent, promoDiscountAmount, gclid, gbraid, wbraid, utm_source, utm_medium, utm_campaign, utm_term, utm_content, landing_page, first_visit_at, id: requestId });
   }
 
   // The database guard refused the slot (another booking took the last free crew a moment earlier): nothing was saved.
@@ -1263,7 +1292,7 @@ export default async function handler(req, res) {
     mailText = "UWAGA: rezerwacja zapisana, ale jej pozycje (usługi/dodatki) nie zostały w pełni zapisane w systemie — uzupełnij ręcznie wg treści poniżej.\n\n" + text;
   }
 
-  if (needsAgreement) mailText = NO_NORM_NOTE + "\n\n" + mailText;
+  { const an = agreementNote({ siteAgreement, siteEstimate, scheduledTime }); if (an) mailText = an + "\n\n" + mailText; }
   if (priceUnverified) {
     mailText = "⚠ CENA NIE ZOSTAŁA ZWERYFIKOWANA z cennikiem (" + priceUnverified.join(", ").slice(0, 200) + ") — sprawdź przed potwierdzeniem.\n\n" + mailText;
   }
