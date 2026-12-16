@@ -86,7 +86,12 @@
       lines.push({ slug: d.serviceSlug, m2: d.areaM2 || null, area_text: areaText });
     }
     if(d.windows && d.windows.standalone) lines.push({ slug: 'mycie-okien', m2: d.windows.m2 || null, area_text: '' });
-    return { lines: lines };
+    // Add-ons outside the package add their own time (addon_services.duration_minutes per unit); one without a norm → individual agreement.
+    var addons = [];
+    (Array.isArray(d.addons) ? d.addons : []).forEach(function(a){
+      if(a && typeof a.key === 'string' && a.key && addons.length < 60) addons.push({ key: a.key, qty: a.qty > 0 ? a.qty : 1 });
+    });
+    return { lines: lines, addons: addons };
   }
   var bk_capacityKey = null;
   var bk_capRetry = null;
@@ -123,6 +128,9 @@
         bk_capRetry = setTimeout(function(){ bk_capRetry = null; bk_capacityKey = null; bk_loadCapacity(); }, 30000);
       });
   }
+  // Order without a duration norm: no specific time is booked on the site — the client picks a preferred day,
+  // the date and time are agreed individually (the request is saved without a time and does not hold a crew).
+  function bk_agreeMode(){ return bk_capState === 'ok' && bk_needsAgreement && !!window.bk_orderData; }
   function bk_capRefresh(){
     if(bk_capState !== 'loading' && bk_selectedDate && bk_selectedSlot && !bk_selectedSlotStillValid()) bk_selectedSlot = null;
     if(typeof bk_renderCal === 'function' && document.getElementById('bk-calDays')) bk_renderCal();
@@ -146,8 +154,8 @@
     else {
       var anyFree = false;
       for(var k in bk_freeSlots){ if(bk_freeSlots[k]){ anyFree = true; break; } }
-      lines.push(anyFree ? bk_t('capWindow') : bk_t('capNone'));
-      if(bk_needsAgreement && window.bk_orderData) lines.push(bk_t('capAgreement'));
+      if(bk_agreeMode()) lines.push(bk_t('capAgreement'));
+      else lines.push(anyFree ? bk_t('capWindow') : bk_t('capNone'));
     }
     el.style.color = bk_capState === 'error' ? '#b91c1c' : '#64748b';
     el.textContent = lines.join(' ');
@@ -191,7 +199,7 @@
       slotNight:'po 21:00',
       slotExpired:'Wybrana godzina jest już niedostępna (rezerwacja min. 2 godziny wcześniej). Wybierz inny termin.',
       slotTaken:'Ten termin został właśnie zajęty. Wybierz inną godzinę lub dzień.',
-      capLoading:'Sprawdzamy wolne terminy…',capError:'Nie udało się sprawdzić wolnych terminów. Spróbuj ponownie za chwilę lub zadzwoń do nas.',capWindow:'Rezerwacja online: dziś i 2 kolejne dni.',capNone:'Brak wolnych terminów online w najbliższych 3 dniach — zadzwoń lub napisz do nas.',capAgreement:'Czas trwania tej usługi ustalamy indywidualnie — potwierdzimy termin po kontakcie.',
+      capLoading:'Sprawdzamy wolne terminy…',capError:'Nie udało się sprawdzić wolnych terminów. Spróbuj ponownie za chwilę lub zadzwoń do nas.',capWindow:'Rezerwacja online: dziś i 2 kolejne dni.',capNone:'Brak wolnych terminów online w najbliższych 3 dniach — zadzwoń lub napisz do nas.',capAgreement:'Dla tego zamówienia nie rezerwujemy godziny online: wybierz preferowany dzień, a datę i godzinę ustalimy z Tobą indywidualnie.',timeAgreed:'do uzgodnienia',
       errName:'Podaj imię i nazwisko (min. 2 znaki).',
       errPhone:'Podaj poprawny numer telefonu, np. +48 600 123 456 lub 600 123 456.',
       errEmail:'Podaj poprawny adres e-mail (np. anna@example.com) lub zostaw pole puste.',
@@ -250,7 +258,7 @@
       slotNight:'після 21:00',
       slotExpired:'Обраний час уже недоступний (бронювання мін. за 2 години). Оберіть інший час.',
       slotTaken:'Цей час щойно зайняли. Оберіть іншу годину або день.',
-      capLoading:'Перевіряємо вільний час…',capError:'Не вдалося перевірити вільний час. Спробуйте ще раз за хвилину або зателефонуйте нам.',capWindow:'Онлайн-бронювання: сьогодні та 2 наступні дні.',capNone:'Немає вільного часу онлайн на найближчі 3 дні — зателефонуйте або напишіть нам.',capAgreement:'Тривалість цієї послуги узгоджуємо індивідуально — підтвердимо час після контакту.',
+      capLoading:'Перевіряємо вільний час…',capError:'Не вдалося перевірити вільний час. Спробуйте ще раз за хвилину або зателефонуйте нам.',capWindow:'Онлайн-бронювання: сьогодні та 2 наступні дні.',capNone:'Немає вільного часу онлайн на найближчі 3 дні — зателефонуйте або напишіть нам.',capAgreement:'Для цього замовлення час онлайн не бронюється: оберіть бажаний день, а дату й час узгодимо з вами індивідуально.',timeAgreed:'за домовленістю',
       errName:'Вкажіть ім\'я та прізвище (мін. 2 символи).',
       errPhone:'Вкажіть коректний номер телефону, напр. +48 600 123 456 або 600 123 456.',
       errEmail:'Вкажіть коректну адресу e-mail (напр. anna@example.com) або залиште поле порожнім.',
@@ -309,7 +317,7 @@
       slotNight:'после 21:00',
       slotExpired:'Выбранное время уже недоступно (бронирование мин. за 2 часа). Выберите другое время.',
       slotTaken:'Это время только что заняли. Выберите другой час или день.',
-      capLoading:'Проверяем свободное время…',capError:'Не удалось проверить свободное время. Попробуйте ещё раз через минуту или позвоните нам.',capWindow:'Онлайн-запись: сегодня и 2 следующих дня.',capNone:'Нет свободного времени онлайн на ближайшие 3 дня — позвоните или напишите нам.',capAgreement:'Продолжительность этой услуги согласуем индивидуально — подтвердим время после связи.',
+      capLoading:'Проверяем свободное время…',capError:'Не удалось проверить свободное время. Попробуйте ещё раз через минуту или позвоните нам.',capWindow:'Онлайн-запись: сегодня и 2 следующих дня.',capNone:'Нет свободного времени онлайн на ближайшие 3 дня — позвоните или напишите нам.',capAgreement:'Для этого заказа время онлайн не бронируется: выберите желаемый день, а дату и время согласуем с вами индивидуально.',timeAgreed:'по согласованию',
       errName:'Укажите имя и фамилию (мин. 2 символа).',
       errPhone:'Укажите корректный номер телефона, напр. +48 600 123 456 или 600 123 456.',
       errEmail:'Укажите корректный адрес e-mail (напр. anna@example.com) или оставьте поле пустым.',
@@ -368,7 +376,7 @@
       slotNight:'after 21:00',
       slotExpired:'The selected time is no longer available (bookings at least 2 hours ahead). Please choose another time.',
       slotTaken:'This time has just been booked. Please choose another time or day.',
-      capLoading:'Checking available times…',capError:'We could not check available times. Please try again in a moment or call us.',capWindow:'Online booking: today and the next 2 days.',capNone:'No free times online in the next 3 days — please call or message us.',capAgreement:'The duration of this service is agreed individually — we will confirm the time after contacting you.',
+      capLoading:'Checking available times…',capError:'We could not check available times. Please try again in a moment or call us.',capWindow:'Online booking: today and the next 2 days.',capNone:'No free times online in the next 3 days — please call or message us.',capAgreement:'No time is booked online for this order: choose a preferred day and we will agree the date and time with you individually.',timeAgreed:'to be agreed',
       errName:'Enter your full name (at least 2 characters).',
       errPhone:'Enter a valid phone number, e.g. +48 600 123 456 or 600 123 456.',
       errEmail:'Enter a valid e-mail address (e.g. anna@example.com) or leave it empty.',
@@ -617,7 +625,7 @@
       var cls = 'bk-day';
       var disabled = '';
       // Past days (Warsaw date) and today once no slot is ≥120 min ahead.
-      var pastOrFull = dIso < todayIso || (dIso >= todayIso && !bk_anySlotAvailable(dIso));
+      var pastOrFull = dIso < todayIso || (dIso >= todayIso && !bk_agreeMode() && !bk_anySlotAvailable(dIso));
       if(pastOrFull||dow===0||bk_blockedDates[dIso]){ cls+=' bk-none'; disabled='disabled'; }
       var bonus = (!disabled&&bk_getBonus(date));
       if(bonus) cls+=' bk-bonus';
@@ -672,6 +680,12 @@
     document.getElementById('bk-slots-title').textContent = title;
 
     var selIso = bk_selectedDate ? bk_isoDate(bk_selectedDate) : null;
+    if(bk_agreeMode()){
+      bk_selectedSlot = null;
+      document.getElementById('bk-slotsContainer').innerHTML = '';
+      bk_renderCapNote();
+      return;
+    }
     document.getElementById('bk-slotsContainer').innerHTML = BK_SLOTS.map(function(s){
       var tag = s.tag[l]||'';
       var active = bk_selectedSlot===s.id?' bk-slot-active':'';
@@ -710,7 +724,7 @@
     }
     var consentEl = document.getElementById('bk-consent');
     var consentOk = !consentEl || consentEl.checked;
-    var ok = bk_selectedDate && bk_selectedSlot && bk_selectedPayment
+    var ok = bk_selectedDate && (bk_selectedSlot || bk_agreeMode()) && bk_selectedPayment
       && bk_marketingConsent !== null
       && document.getElementById('bk-name').value.trim()
       && document.getElementById('bk-phone').value.trim()
@@ -787,13 +801,13 @@
     if(bk_selectedSlot && !bk_selectedSlotStillValid()){
       slotExpired = true;
       bk_selectedSlot = null;
-      if(bk_selectedDate && !bk_anySlotAvailable(bk_isoDate(bk_selectedDate))) bk_selectedDate = null;
+      if(bk_selectedDate && !bk_agreeMode() && !bk_anySlotAvailable(bk_isoDate(bk_selectedDate))) bk_selectedDate = null;
       bk_renderCal();
       bk_renderSlots();
       if(typeof window.bk_renderOrder === 'function') window.bk_renderOrder();
     }
     if(!bk_selectedDate){ markInvalid(document.getElementById('bk-calDays')); ok = false; }
-    if(!bk_selectedSlot){ markInvalid(document.getElementById('bk-slotsContainer')); ok = false; }
+    if(!bk_selectedSlot && !bk_agreeMode()){ markInvalid(document.getElementById('bk-slotsContainer')); ok = false; }
     if(!bk_selectedPayment){ markInvalid(bk_payGroupEl()); ok = false; }
     if(bk_marketingConsent === null){ markInvalid(document.getElementById('bk-marketingConsentGroup')); ok = false; }
     ['bk-name','bk-phone','bk-street','bk-postal','bk-city'].forEach(function(id){
@@ -1132,8 +1146,8 @@
     var l = typeof lang!=='undefined'?lang:'pl';
     var locale = bk_t('LOCALE');
     var slotObj = BK_SLOTS.find(function(s){return s.id===bk_selectedSlot;});
-    var slotLabel = slotObj?slotObj.label:'';               // PL — order text for the team
-    var slotDisplay = slotObj?bk_slotDisplayLabel(slotObj):''; // visitor's language — recap
+    var slotLabel = slotObj?slotObj.label:(bk_agreeMode()?'do uzgodnienia (brak normy czasu)':'');  // PL — order text for the team
+    var slotDisplay = slotObj?bk_slotDisplayLabel(slotObj):(bk_agreeMode()?bk_t('timeAgreed'):''); // visitor's language — recap
     var dateLabel = bk_selectedDate.toLocaleDateString(locale,{weekday:'long',day:'numeric',month:'long'});
     var d = window.bk_orderData||{};
     if(window.VCWindowTariffs) window.VCWindowTariffs.repriceOrder(d, bk_isoDate(bk_selectedDate));
@@ -1411,7 +1425,7 @@
         var rdv = document.getElementById('bk-recapDate'), rtv = document.getElementById('bk-recapTime');
         var so = BK_SLOTS.find(function(s){return s.id===bk_selectedSlot;});
         if(rdv && bk_selectedDate) rdv.textContent = bk_selectedDate.toLocaleDateString(bk_t('LOCALE'),{weekday:'long',day:'numeric',month:'long'});
-        if(rtv && so) rtv.textContent = bk_slotDisplayLabel(so);
+        if(rtv) rtv.textContent = so ? bk_slotDisplayLabel(so) : (bk_agreeMode() ? bk_t('timeAgreed') : rtv.textContent);
       } catch(e) {}
     }
     bk_applyWaBtnState();

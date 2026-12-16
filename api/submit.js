@@ -182,7 +182,12 @@ function jobFromBody(b) {
     lines.push({ slug: b.serviceSlug.slice(0, 80), m2: num(b.areaM2), area_text: areaText });
   }
   if (b.windows && b.windows.standalone) lines.push({ slug: "mycie-okien", m2: num(b.windows.m2), area_text: "" });
-  return { lines };
+  // Add-ons outside the package add their time (addon_services.duration_minutes); one without a norm → individual agreement.
+  const addons = [];
+  (Array.isArray(b.addons) ? b.addons : []).slice(0, 60).forEach((a) => {
+    if (a && typeof a.key === "string" && a.key) addons.push({ key: a.key.slice(0, 80), qty: num(a.qty) || 1 });
+  });
+  return { lines, addons };
 }
 
 // Free-time check right before the order is created (public_site_slot_check RPC in Owner Admin's Supabase): today and the
@@ -1034,7 +1039,7 @@ function turnkeyLevelNote(data) {
 
 // internal_notes written by the website: the turnkey soiling level and/or the "price not verified" mark.
 const PRICE_UNVERIFIED_NOTE_PL = "⚠ Цена не проверена по каталогу / Cena nie została zweryfikowana z cennikiem — проверьте перед подтверждением.";
-const NO_NORM_NOTE = "⏱ Нет норматива продолжительности / Brak normy czasu — длительность и время согласовать с клиентом индивидуально.";
+const NO_NORM_NOTE = "⏱ Нет норматива продолжительности / Brak normy czasu — время не забронировано: дату и время согласовать с клиентом индивидуально.";
 function staffNote(data) {
   const parts = [turnkeyLevelNote(data).internal_notes, data.priceUnverified ? PRICE_UNVERIFIED_NOTE_PL : null, data.needsAgreement ? NO_NORM_NOTE : null].filter(Boolean);
   return parts.length ? { internal_notes: parts.join("\n") } : {};
@@ -1109,11 +1114,17 @@ export default async function handler(req, res) {
   if (scheduledDate) {
     // Free time (siteSlotCheck above): a taken / out-of-window slot is refused before anything is created; if the check
     // cannot run, the booking is refused too (the page asks to try again or call) — never accepted on an unknown state.
-    if (scheduledTime) {
-      const slot = await siteSlotCheck(scheduledDate, scheduledTime, jobFromBody(req.body));
+    // An order without a duration norm (service or add-on) books NO time: it is saved without a time, the date and time are
+    // agreed individually, and it does not hold a crew until the Owner sets the time. Every other order must name a free time.
+    {
+      const slot = await siteSlotCheck(scheduledDate, scheduledTime || "12:00", jobFromBody(req.body));
       if (!slot) return res.status(503).json({ success: false, code: "availability_unavailable", error: "Nie udało się sprawdzić wolnych terminów" });
-      if (!slot.free) return res.status(409).json({ success: false, code: "slot_taken", error: "Ten termin jest już zajęty" });
-      needsAgreement = slot.needsAgreement;
+      if (slot.needsAgreement) {
+        needsAgreement = true;
+        scheduledTime = "";
+      } else if (!scheduledTime || !slot.free) {
+        return res.status(409).json({ success: false, code: "slot_taken", error: "Ten termin jest już zajęty" });
+      }
     }
     const winCheck = checkWindowPricing(req.body);
     if (winCheck && !winCheck.ok) {
