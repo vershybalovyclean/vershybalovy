@@ -190,8 +190,8 @@ function jobFromBody(b) {
   return { lines, addons };
 }
 
-// Free-time check right before the order is created (public_site_slot_check RPC in Owner Admin's Supabase): today and the
-// next two days only, no slot sooner than 120 min, Sunday and blocked days closed, Vershy + accepted Clean Whale orders,
+// Free-time check right before the order is created (public_site_slot_check RPC in Owner Admin's Supabase): today up to
+// two months ahead, no slot sooner than 120 min, Sunday and blocked days closed, Vershy + accepted Clean Whale orders,
 // 30 min travel, number of crews. Returns {free, needsAgreement}, or null when the check could not run — the booking is then
 // NOT accepted (503 availability_unavailable): an unknown state is never treated as free.
 async function siteSlotCheck(date, time, job) {

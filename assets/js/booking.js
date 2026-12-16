@@ -66,7 +66,7 @@
     .catch(function(){});
 
   // Free time (Owner Admin: Vershy orders + accepted Clean Whale orders, 30 min travel, number of crews, blocked days).
-  // public_site_availability decides on the server: only today and the next two days (Europe/Warsaw), no slot sooner
+  // public_site_availability decides on the server: today up to the same date two months ahead (Europe/Warsaw), no slot sooner
   // than 120 min, Sunday closed. It returns only day / time / free — no source, order numbers, amounts or personal data.
   // Fails CLOSED: until the answer arrives, or if the check fails, no time can be picked (a notice explains it).
   var bk_freeSlots = {};        // 'YYYY-MM-DD|HH:MM' -> true when the slot can be booked
@@ -136,7 +136,7 @@
     if(typeof bk_renderCal === 'function' && document.getElementById('bk-calDays')) bk_renderCal();
     if(typeof bk_renderSlots === 'function' && document.getElementById('bk-slotsContainer')) bk_renderSlots();
   }
-  // Notice under the time buttons: checking / check failed / duration agreed individually / no free time in the next 3 days.
+  // Notice under the time buttons: checking / check failed / duration agreed individually / no free time in the next 2 months.
   function bk_renderCapNote(){
     var box = document.getElementById('bk-slotsContainer');
     if(!box || !box.parentNode) return;
@@ -199,7 +199,7 @@
       slotNight:'po 21:00',
       slotExpired:'Wybrana godzina jest już niedostępna (rezerwacja min. 2 godziny wcześniej). Wybierz inny termin.',
       slotTaken:'Ten termin został właśnie zajęty. Wybierz inną godzinę lub dzień.',
-      capLoading:'Sprawdzamy wolne terminy…',capError:'Nie udało się sprawdzić wolnych terminów. Spróbuj ponownie za chwilę lub zadzwoń do nas.',capWindow:'Rezerwacja online: dziś i 2 kolejne dni.',capNone:'Brak wolnych terminów online w najbliższych 3 dniach — zadzwoń lub napisz do nas.',capAgreement:'Dla tego zamówienia nie rezerwujemy godziny online: wybierz preferowany dzień, a datę i godzinę ustalimy z Tobą indywidualnie.',timeAgreed:'do uzgodnienia',
+      capLoading:'Sprawdzamy wolne terminy…',capError:'Nie udało się sprawdzić wolnych terminów. Spróbuj ponownie za chwilę lub zadzwoń do nas.',capWindow:'Rezerwacja online: do 2 miesięcy naprzód.',capNone:'Brak wolnych terminów online w najbliższych 2 miesiącach — zadzwoń lub napisz do nas.',capAgreement:'Dla tego zamówienia nie rezerwujemy godziny online: wybierz preferowany dzień, a datę i godzinę ustalimy z Tobą indywidualnie.',timeAgreed:'do uzgodnienia',
       errName:'Podaj imię i nazwisko (min. 2 znaki).',
       errPhone:'Podaj poprawny numer telefonu, np. +48 600 123 456 lub 600 123 456.',
       errEmail:'Podaj poprawny adres e-mail (np. anna@example.com) lub zostaw pole puste.',
@@ -258,7 +258,7 @@
       slotNight:'після 21:00',
       slotExpired:'Обраний час уже недоступний (бронювання мін. за 2 години). Оберіть інший час.',
       slotTaken:'Цей час щойно зайняли. Оберіть іншу годину або день.',
-      capLoading:'Перевіряємо вільний час…',capError:'Не вдалося перевірити вільний час. Спробуйте ще раз за хвилину або зателефонуйте нам.',capWindow:'Онлайн-бронювання: сьогодні та 2 наступні дні.',capNone:'Немає вільного часу онлайн на найближчі 3 дні — зателефонуйте або напишіть нам.',capAgreement:'Для цього замовлення час онлайн не бронюється: оберіть бажаний день, а дату й час узгодимо з вами індивідуально.',timeAgreed:'за домовленістю',
+      capLoading:'Перевіряємо вільний час…',capError:'Не вдалося перевірити вільний час. Спробуйте ще раз за хвилину або зателефонуйте нам.',capWindow:'Онлайн-бронювання: до 2 місяців наперед.',capNone:'Немає вільного часу онлайн на найближчі 2 місяці — зателефонуйте або напишіть нам.',capAgreement:'Для цього замовлення час онлайн не бронюється: оберіть бажаний день, а дату й час узгодимо з вами індивідуально.',timeAgreed:'за домовленістю',
       errName:'Вкажіть ім\'я та прізвище (мін. 2 символи).',
       errPhone:'Вкажіть коректний номер телефону, напр. +48 600 123 456 або 600 123 456.',
       errEmail:'Вкажіть коректну адресу e-mail (напр. anna@example.com) або залиште поле порожнім.',
@@ -317,7 +317,7 @@
       slotNight:'после 21:00',
       slotExpired:'Выбранное время уже недоступно (бронирование мин. за 2 часа). Выберите другое время.',
       slotTaken:'Это время только что заняли. Выберите другой час или день.',
-      capLoading:'Проверяем свободное время…',capError:'Не удалось проверить свободное время. Попробуйте ещё раз через минуту или позвоните нам.',capWindow:'Онлайн-запись: сегодня и 2 следующих дня.',capNone:'Нет свободного времени онлайн на ближайшие 3 дня — позвоните или напишите нам.',capAgreement:'Для этого заказа время онлайн не бронируется: выберите желаемый день, а дату и время согласуем с вами индивидуально.',timeAgreed:'по согласованию',
+      capLoading:'Проверяем свободное время…',capError:'Не удалось проверить свободное время. Попробуйте ещё раз через минуту или позвоните нам.',capWindow:'Онлайн-запись: до 2 месяцев вперёд.',capNone:'Нет свободного времени онлайн на ближайшие 2 месяца — позвоните или напишите нам.',capAgreement:'Для этого заказа время онлайн не бронируется: выберите желаемый день, а дату и время согласуем с вами индивидуально.',timeAgreed:'по согласованию',
       errName:'Укажите имя и фамилию (мин. 2 символа).',
       errPhone:'Укажите корректный номер телефона, напр. +48 600 123 456 или 600 123 456.',
       errEmail:'Укажите корректный адрес e-mail (напр. anna@example.com) или оставьте поле пустым.',
@@ -376,7 +376,7 @@
       slotNight:'after 21:00',
       slotExpired:'The selected time is no longer available (bookings at least 2 hours ahead). Please choose another time.',
       slotTaken:'This time has just been booked. Please choose another time or day.',
-      capLoading:'Checking available times…',capError:'We could not check available times. Please try again in a moment or call us.',capWindow:'Online booking: today and the next 2 days.',capNone:'No free times online in the next 3 days — please call or message us.',capAgreement:'No time is booked online for this order: choose a preferred day and we will agree the date and time with you individually.',timeAgreed:'to be agreed',
+      capLoading:'Checking available times…',capError:'We could not check available times. Please try again in a moment or call us.',capWindow:'Online booking: up to 2 months ahead.',capNone:'No free times online in the next 2 months — please call or message us.',capAgreement:'No time is booked online for this order: choose a preferred day and we will agree the date and time with you individually.',timeAgreed:'to be agreed',
       errName:'Enter your full name (at least 2 characters).',
       errPhone:'Enter a valid phone number, e.g. +48 600 123 456 or 600 123 456.',
       errEmail:'Enter a valid e-mail address (e.g. anna@example.com) or leave it empty.',
@@ -464,7 +464,7 @@
   }
   function bk_slotAvailable(isoDate, slot){
     if(!isoDate || !slot) return true;
-    // Only what the server confirmed as free (window of 3 days, crews, travel, blocked days). Nothing while it is checking or failed.
+    // Only what the server confirmed as free (window of 2 months, crews, travel, blocked days). Nothing while it is checking or failed.
     if(bk_capState !== 'ok' || !bk_freeSlots[isoDate + '|' + slot.start]) return false;
     var now = bk_warsawNow();
     if(isoDate < now.iso) return false;
