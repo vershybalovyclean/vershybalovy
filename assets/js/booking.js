@@ -95,14 +95,16 @@
   }
   var bk_capacityKey = null;
   var bk_capRetry = null;
-  function bk_loadCapacity(){
+  var bk_slotGone = false;      // the picked time became unavailable on a background refresh → notice under the time buttons
+  // silent = background refresh (client came back to the tab): the current free times stay shown while checking,
+  // nothing the client entered is touched; only a picked time that is no longer free is cleared, with a notice.
+  function bk_loadCapacity(silent){
     var job = bk_jobFromOrder(window.bk_orderData);
     var key = JSON.stringify(job);
-    if(key === bk_capacityKey) return;
+    if(key === bk_capacityKey && !silent) return;
     bk_capacityKey = key;
-    bk_capState = 'loading';
     if(bk_capRetry){ clearTimeout(bk_capRetry); bk_capRetry = null; }
-    bk_capRefresh();
+    if(!silent){ bk_capState = 'loading'; bk_capRefresh(); }
     fetch(BK_SUPABASE_URL + '/rest/v1/rpc/public_site_availability', {
       method: 'POST',
       headers: { 'Content-Type':'application/json', 'apikey': BK_SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + BK_SUPABASE_ANON_KEY },
@@ -117,10 +119,15 @@
         bk_freeSlots = free;
         bk_needsAgreement = !!res.needs_agreement;
         bk_capState = 'ok';
+        var lostSlot = !!(bk_selectedDate && bk_selectedSlot && !bk_agreeMode() && !bk_selectedSlotStillValid());
+        if(lostSlot) bk_slotGone = true;
         bk_capRefresh();
+        if(lostSlot && typeof window.bk_renderOrder === 'function') window.bk_renderOrder();
+        if(lostSlot && typeof bk_checkForm === 'function') bk_checkForm();
       })
       .catch(function(){
         if(key !== bk_capacityKey) return;
+        if(silent && bk_capState === 'ok') return; // background refresh failed: keep what is shown; the server re-checks the time on submit
         bk_freeSlots = {};
         bk_capState = 'error';
         bk_capRefresh();
@@ -152,12 +159,13 @@
     if(bk_capState === 'loading') lines.push(bk_t('capLoading'));
     else if(bk_capState === 'error') lines.push(bk_t('capError'));
     else {
+      if(bk_slotGone) lines.push(bk_t('slotGone'));
       var anyFree = false;
       for(var k in bk_freeSlots){ if(bk_freeSlots[k]){ anyFree = true; break; } }
       if(bk_agreeMode()) lines.push(bk_t('capAgreement'));
       else lines.push(anyFree ? bk_t('capWindow') : bk_t('capNone'));
     }
-    el.style.color = bk_capState === 'error' ? '#b91c1c' : '#64748b';
+    el.style.color = (bk_capState === 'error' || (bk_capState === 'ok' && bk_slotGone)) ? '#b91c1c' : '#64748b';
     el.textContent = lines.join(' ');
   }
 
@@ -198,7 +206,7 @@
       bonusNote:'✓ Bonus już wliczony — bez dopłat',
       slotNight:'po 21:00',
       slotExpired:'Wybrana godzina jest już niedostępna (rezerwacja min. 2 godziny wcześniej). Wybierz inny termin.',
-      slotTaken:'Ten termin został właśnie zajęty. Wybierz inną godzinę lub dzień.',
+      slotTaken:'Ten termin został właśnie zajęty. Wybierz inną godzinę lub dzień.',slotGone:'Wybrana godzina jest już zajęta. Wybierz inną godzinę lub dzień.',
       capLoading:'Sprawdzamy wolne terminy…',capError:'Nie udało się sprawdzić wolnych terminów. Spróbuj ponownie za chwilę lub zadzwoń do nas.',capWindow:'Rezerwacja online: do 2 miesięcy naprzód.',capNone:'Brak wolnych terminów online w najbliższych 2 miesiącach — zadzwoń lub napisz do nas.',capAgreement:'Dla tego zamówienia nie rezerwujemy godziny online: wybierz preferowany dzień, a datę i godzinę ustalimy z Tobą indywidualnie.',timeAgreed:'do uzgodnienia',
       errName:'Podaj imię i nazwisko (min. 2 znaki).',
       errPhone:'Podaj poprawny numer telefonu, np. +48 600 123 456 lub 600 123 456.',
@@ -257,7 +265,7 @@
       bonusNote:'✓ Бонус вже включено — без доплат',
       slotNight:'після 21:00',
       slotExpired:'Обраний час уже недоступний (бронювання мін. за 2 години). Оберіть інший час.',
-      slotTaken:'Цей час щойно зайняли. Оберіть іншу годину або день.',
+      slotTaken:'Цей час щойно зайняли. Оберіть іншу годину або день.',slotGone:'Обраний час уже зайнятий. Оберіть іншу годину або день.',
       capLoading:'Перевіряємо вільний час…',capError:'Не вдалося перевірити вільний час. Спробуйте ще раз за хвилину або зателефонуйте нам.',capWindow:'Онлайн-бронювання: до 2 місяців наперед.',capNone:'Немає вільного часу онлайн на найближчі 2 місяці — зателефонуйте або напишіть нам.',capAgreement:'Для цього замовлення час онлайн не бронюється: оберіть бажаний день, а дату й час узгодимо з вами індивідуально.',timeAgreed:'за домовленістю',
       errName:'Вкажіть ім\'я та прізвище (мін. 2 символи).',
       errPhone:'Вкажіть коректний номер телефону, напр. +48 600 123 456 або 600 123 456.',
@@ -316,7 +324,7 @@
       bonusNote:'✓ Бонус уже включён — без доплат',
       slotNight:'после 21:00',
       slotExpired:'Выбранное время уже недоступно (бронирование мин. за 2 часа). Выберите другое время.',
-      slotTaken:'Это время только что заняли. Выберите другой час или день.',
+      slotTaken:'Это время только что заняли. Выберите другой час или день.',slotGone:'Выбранное время уже занято. Выберите другой час или день.',
       capLoading:'Проверяем свободное время…',capError:'Не удалось проверить свободное время. Попробуйте ещё раз через минуту или позвоните нам.',capWindow:'Онлайн-запись: до 2 месяцев вперёд.',capNone:'Нет свободного времени онлайн на ближайшие 2 месяца — позвоните или напишите нам.',capAgreement:'Для этого заказа время онлайн не бронируется: выберите желаемый день, а дату и время согласуем с вами индивидуально.',timeAgreed:'по согласованию',
       errName:'Укажите имя и фамилию (мин. 2 символа).',
       errPhone:'Укажите корректный номер телефона, напр. +48 600 123 456 или 600 123 456.',
@@ -375,7 +383,7 @@
       bonusNote:'✓ Bonus already included — no extra charge',
       slotNight:'after 21:00',
       slotExpired:'The selected time is no longer available (bookings at least 2 hours ahead). Please choose another time.',
-      slotTaken:'This time has just been booked. Please choose another time or day.',
+      slotTaken:'This time has just been booked. Please choose another time or day.',slotGone:'The time you picked is no longer available. Please choose another time or day.',
       capLoading:'Checking available times…',capError:'We could not check available times. Please try again in a moment or call us.',capWindow:'Online booking: up to 2 months ahead.',capNone:'No free times online in the next 2 months — please call or message us.',capAgreement:'No time is booked online for this order: choose a preferred day and we will agree the date and time with you individually.',timeAgreed:'to be agreed',
       errName:'Enter your full name (at least 2 characters).',
       errPhone:'Enter a valid phone number, e.g. +48 600 123 456 or 600 123 456.',
@@ -643,6 +651,7 @@
     bk_priceAck = true; var pn = document.getElementById('bk-price-note'); if(pn) pn.remove();
     bk_selectedDate = new Date(y,m,d);
     bk_selectedSlot = null;
+    bk_slotGone = false;
     bk_renderCal();
     bk_renderSlots();
     bk_updateBonus();
@@ -709,6 +718,7 @@
     var s = BK_SLOTS.find(function(x){ return x.id === id; });
     if(bk_selectedDate && !bk_slotAvailable(bk_isoDate(bk_selectedDate), s)) return;
     bk_selectedSlot = id;
+    bk_slotGone = false;
     bk_renderSlots();
     bk_checkForm();
     if(typeof window.bk_renderOrder === 'function') window.bk_renderOrder();
@@ -1607,5 +1617,17 @@
   bk_applyTexts();
   bk_initClientSession();
   bk_loadCapacity();
+  // Client comes back to the tab (or the page is restored from the back/forward cache): ask for free times again,
+  // so changes made in Owner Admin meanwhile show up. At most once per 15 s. The server still re-checks the time on submit.
+  var bk_lastRefresh = 0;
+  function bk_refreshOnReturn(){
+    if(document.visibilityState === 'hidden' || bk_capState === 'loading') return;
+    var t = Date.now();
+    if(t - bk_lastRefresh < 15000) return;
+    bk_lastRefresh = t;
+    bk_loadCapacity(true);
+  }
+  document.addEventListener('visibilitychange', bk_refreshOnReturn);
+  window.addEventListener('pageshow', function(e){ if(e.persisted) bk_refreshOnReturn(); });
 
 })();
